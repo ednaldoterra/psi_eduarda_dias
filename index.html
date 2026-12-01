@@ -34,21 +34,21 @@
     .text-sage-primary { color: var(--sage-600); }
     .border-sage-soft { border-color: var(--sage-200); }
 
-    /* Estilos exclusivos para impressão do Recibo A4 */
+    /* Impressão A4 para Recibo ou Laudo */
     @media print {
       body * {
         visibility: hidden !important;
       }
-      #receipt-print-area, #receipt-print-area * {
+      .print-target, .print-target * {
         visibility: visible !important;
       }
-      #receipt-print-area {
+      .print-target {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
         width: 100% !important;
         margin: 0 !important;
-        padding: 24px !important;
+        padding: 20px !important;
         background: #ffffff !important;
         box-shadow: none !important;
         border: none !important;
@@ -102,7 +102,6 @@
 
   <!-- ==================== PAINEL ADMINISTRATIVO (PSICÓLOGA) ==================== -->
   <div id="admin-view" class="hidden min-h-screen flex flex-col">
-    <!-- Topbar -->
     <header class="bg-white border-b border-[#e3ebe6] sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <div class="flex items-center gap-3">
@@ -115,7 +114,11 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button onclick="openLaudoModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#e3ebe6] text-[#385145] hover:bg-[#d3e0d8] text-xs sm:text-sm font-medium transition">
+            <span>+ Novo Laudo</span>
+          </button>
           <button onclick="openNewSessionModal()"
             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sage-primary text-white text-xs sm:text-sm font-medium transition shadow-sm">
             <span>+ Nova Sessão</span>
@@ -141,6 +144,10 @@
           class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
           Prontuário Clínico (Sigiloso)
         </button>
+        <button onclick="switchTab('laudos')" id="tab-btn-laudos"
+          class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
+          Laudos & Assinatura
+        </button>
         <button onclick="switchTab('financeiro')" id="tab-btn-financeiro"
           class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
           Financeiro & Recibos
@@ -148,7 +155,6 @@
       </div>
     </header>
 
-    <!-- Conteúdo Principal -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
       <!-- Cards de Resumo -->
@@ -221,7 +227,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
             <div>
               <h2 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Evolução Clínica & Prontuário</h2>
-              <p class="text-xs text-gray-500">Acesso exclusivo com criptografia e RLS. Pacientes nunca visualizam este módulo.</p>
+              <p class="text-xs text-gray-500">Acesso exclusivo com RLS. Pacientes nunca visualizam este módulo.</p>
             </div>
             <select id="prontuario-paciente-select" onchange="loadProntuariosPaciente()"
               class="px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white min-w-[240px]">
@@ -260,7 +266,29 @@
         </div>
       </section>
 
-      <!-- ========== ABA 4: FINANCEIRO & RECIBOS ========== -->
+      <!-- ========== ABA 4: LAUDOS & ASSINATURA ========== -->
+      <section id="tab-laudos" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Laudos, Pareceres e Declarações</h2>
+            <p class="text-xs text-gray-500">Documentos com assinatura digital na tela, hash SHA-256 de integridade e liberação seletiva no portal.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-laudo-paciente" onchange="renderLaudos()"
+              class="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white">
+              <option value="todos">Todos os Pacientes</option>
+            </select>
+            <button onclick="openLaudoModal()"
+              class="px-4 py-2 rounded-xl bg-sage-primary text-white text-xs sm:text-sm font-medium transition">
+              + Redigir Laudo / Documento
+            </button>
+          </div>
+        </div>
+
+        <div id="laudos-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ========== ABA 5: FINANCEIRO & RECIBOS ========== -->
       <section id="tab-financeiro" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -323,7 +351,7 @@
           <div>
             <p class="text-xs text-gray-500">Olá,</p>
             <h2 id="portal-patient-name" class="font-serif-editorial text-2xl font-semibold text-[#24302a]">Paciente</h2>
-            <p class="text-xs text-gray-500 mt-1">Acompanhe seus horários, acesse o link da chamada e emita seus recibos.</p>
+            <p class="text-xs text-gray-500 mt-1">Acompanhe seus horários, acesse o link da chamada, emita recibos e consulte documentos liberados.</p>
           </div>
           <div class="bg-[#f4f7f5] p-3.5 rounded-xl border border-[#c6d7cd] text-xs">
             <p class="font-semibold text-[#385145]">Chave Pix para Pagamento:</p>
@@ -336,6 +364,12 @@
         <div>
           <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Suas Sessões</h3>
           <div id="portal-sessions-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Documentos / Laudos Liberados -->
+        <div id="portal-laudos-section" class="hidden">
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Documentos & Laudos Liberados</h3>
+          <div id="portal-laudos-list" class="space-y-3"></div>
         </div>
       </div>
     </main>
@@ -357,7 +391,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-gray-700 mb-1">CPF (para Recibo)</label>
+            <label class="block text-xs font-medium text-gray-700 mb-1">CPF (para Recibo / Laudo)</label>
             <input type="text" id="pac-cpf" placeholder="000.000.000-00" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
           </div>
           <div>
@@ -379,7 +413,6 @@
           </div>
         </div>
 
-        <!-- Campos extras salvos em dados_profissional_recibo para emissão completa -->
         <div class="pt-2 border-t border-gray-100">
           <p class="text-xs font-semibold text-[#466556] mb-2">Dados Opcionais para Recibo / Reembolso</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -406,7 +439,7 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: NOVA SESSÃO (COM DURAÇÃO E RECORRÊNCIA) ==================== -->
+  <!-- ==================== MODAL: NOVA SESSÃO ==================== -->
   <div id="modal-new-session" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-gray-100">
@@ -481,6 +514,146 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: CRIAR / EDITAR LAUDO COM ASSINATURA ==================== -->
+  <div id="modal-laudo" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <h3 id="modal-laudo-title" class="font-serif-editorial text-lg font-semibold text-[#24302a]">Redigir Laudo / Documento</h3>
+        <button onclick="closeModal('modal-laudo')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
+      </div>
+
+      <form id="form-laudo" onsubmit="saveLaudo(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="laudo-id" />
+        <input type="hidden" id="laudo-assinatura-existente" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Paciente *</label>
+            <select id="laudo-paciente" required class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="">Selecione o paciente...</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Tipo de Documento</label>
+            <select id="laudo-tipo" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="Laudo Psicológico">Laudo Psicológico</option>
+              <option value="Parecer Psicológico">Parecer Psicológico</option>
+              <option value="Relatório Psicológico">Relatório Psicológico</option>
+              <option value="Declaração de Comparecimento">Declaração de Comparecimento</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Título do Documento *</label>
+            <input type="text" id="laudo-titulo" required placeholder="Ex: Laudo de Acompanhamento Psicológico"
+              class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Finalidade / Solicitante</label>
+            <input type="text" id="laudo-finalidade" placeholder="Ex: Acompanhamento clínico / Solicitado pelo próprio"
+              class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Corpo do Documento / Conteúdo Técnico *</label>
+          <textarea id="laudo-conteudo" rows="6" required
+            placeholder="Redija aqui a demanda, procedimento, análise e conclusão técnica respeitando o sigilo e a ética profissional..."
+            class="w-full p-3.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#466556]"></textarea>
+        </div>
+
+        <!-- Assinatura Digital na Tela -->
+        <div class="bg-[#f4f7f5] p-4 rounded-xl border border-[#c6d7cd]">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold text-[#385145] uppercase tracking-wider">
+              Assinatura Digital da Profissional
+            </label>
+            <button type="button" onclick="clearSignaturePad()" class="text-xs text-[#466556] underline font-medium">
+              Limpar assinatura
+            </button>
+          </div>
+          <canvas id="signature-canvas" width="560" height="140"
+            class="w-full h-32 bg-white rounded-xl border border-gray-300 touch-none cursor-crosshair"></canvas>
+          <p id="laudo-sig-hint" class="text-[11px] text-gray-500 mt-1.5">
+            Assine com o dedo, mouse ou caneta. Ao salvar, o sistema gera um código SHA-256 para comprovar a integridade do texto.
+          </p>
+        </div>
+
+        <!-- Controle de Sigilo / Portal -->
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer">
+          <input type="checkbox" id="laudo-disponivel-portal" class="mt-0.5 rounded border-gray-300 text-[#466556]" />
+          <span class="text-xs text-gray-700">
+            <strong>Liberar este documento no Portal do Paciente</strong> (desmarcado = sigilo total apenas no painel da psicóloga).
+          </span>
+        </label>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-laudo')" class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Cancelar</button>
+          <button type="submit" id="btn-save-laudo" class="px-5 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium">
+            Assinar e Salvar Documento
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: VISUALIZAR / IMPRIMIR LAUDO A4 ==================== -->
+  <div id="modal-laudo-view" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100 no-print">
+        <h3 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Visualização de Documento</h3>
+        <button onclick="closeModal('modal-laudo-view')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
+      </div>
+
+      <div id="laudo-print-area" class="print-target border border-gray-300 rounded-xl p-8 bg-white text-gray-800 space-y-6 my-4">
+        <div class="flex justify-between items-start border-b border-gray-200 pb-4">
+          <div>
+            <p id="lv-tipo" class="text-xs uppercase tracking-wider font-bold text-[#466556]">Laudo Psicológico</p>
+            <h2 id="lv-titulo" class="font-serif-editorial text-xl font-bold text-[#24302a] mt-0.5">Título do Documento</h2>
+            <p id="lv-clinica" class="text-xs text-gray-500 mt-1">Espaço Serena Psicologia • Centenário do Sul - PR</p>
+          </div>
+          <div class="text-right text-xs text-gray-500">
+            <p id="lv-data" class="font-medium text-gray-700"></p>
+            <p id="lv-id" class="font-mono text-[11px] mt-0.5"></p>
+          </div>
+        </div>
+
+        <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-200 text-xs space-y-1">
+          <p id="lv-paciente-info"><strong>Paciente:</strong> —</p>
+          <p id="lv-finalidade-info"><strong>Finalidade:</strong> —</p>
+        </div>
+
+        <div id="lv-conteudo" class="text-sm leading-relaxed whitespace-pre-line text-justify text-gray-800"></div>
+
+        <div class="pt-6 border-t border-gray-200 flex flex-col sm:flex-row justify-between items-end gap-6">
+          <div class="text-[11px] text-gray-500 max-w-sm space-y-1">
+            <p class="font-semibold text-gray-700">Registro de Integridade Digital (SHA-256)</p>
+            <p id="lv-hash" class="font-mono break-all text-[10px] bg-gray-50 p-2 rounded border border-gray-200"></p>
+          </div>
+
+          <div class="text-center w-64">
+            <div id="lv-assinatura-box" class="h-16 flex items-center justify-center mb-1">
+              <img id="lv-assinatura-img" src="" alt="Assinatura" class="max-h-16 object-contain hidden" />
+            </div>
+            <div class="border-t border-gray-800 pt-1.5">
+              <p id="lv-prof-nome" class="text-xs font-semibold text-gray-800">Dra. Helena Vasconcelos</p>
+              <p id="lv-prof-crp" class="text-[11px] text-gray-500">Psicóloga • CRP 08/00000</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 no-print">
+        <button onclick="closeModal('modal-laudo-view')" class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Fechar</button>
+        <button onclick="window.print()" class="px-5 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium shadow-sm">
+          Imprimir / Salvar PDF (A4)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: RECIBO OFICIAL A4 ==================== -->
   <div id="modal-receipt" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -489,7 +662,6 @@
         <button onclick="closeModal('modal-receipt')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
       </div>
 
-      <!-- Controles opcionais antes de imprimir -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 p-3.5 bg-[#f4f7f5] rounded-xl border border-[#c6d7cd] no-print">
         <div>
           <label class="block text-xs font-medium text-[#385145] mb-1">Forma de Pagamento</label>
@@ -507,8 +679,7 @@
         </div>
       </div>
 
-      <!-- Área Imprimível do Recibo -->
-      <div id="receipt-print-area" class="border border-gray-300 rounded-xl p-8 bg-white text-gray-800 space-y-6">
+      <div id="receipt-print-area" class="print-target border border-gray-300 rounded-xl p-8 bg-white text-gray-800 space-y-6">
         <div class="flex justify-between items-start border-b border-gray-200 pb-4">
           <div>
             <h2 id="rec-clinica-nome" class="font-serif-editorial text-xl font-bold text-[#24302a]">Espaço Serena Psicologia</h2>
@@ -554,10 +725,6 @@
 
   <!-- ==================== SCRIPT PRINCIPAL ==================== -->
   <script>
-    /**
-     * CONFIGURAÇÃO CENTRALIZADA DO SISTEMA
-     * Altere aqui os dados da clínica/profissional quando desejar.
-     */
     const CONFIG_SISTEMA = {
       SUPABASE_URL: 'https://qryreqpaxwylgblogxbk.supabase.co',
       SUPABASE_ANON_KEY: 'sb_publishable_i8jY70ZGZNe1LtQCBs479g_FaNj6BvE',
@@ -574,35 +741,38 @@
       }
     };
 
-    // Inicializa o cliente Supabase
     const supabaseClient = window.supabase.createClient(
       CONFIG_SISTEMA.SUPABASE_URL,
       CONFIG_SISTEMA.SUPABASE_ANON_KEY
     );
 
-    // Estado global em memória
     let state = {
       user: null,
       pacientes: [],
       sessoes: [],
+      laudos: [],
       portalData: null,
       portalToken: null,
       currentReceiptContext: null
     };
 
-    // ==================== INICIALIZAÇÃO ====================
+    // Estado do Canvas de Assinatura
+    let sigCanvas = null;
+    let sigCtx = null;
+    let isDrawingSig = false;
+    let hasDrawnSig = false;
+
     document.addEventListener('DOMContentLoaded', async () => {
       applySystemConfigToUI();
+      initSignaturePad();
 
       const params = new URLSearchParams(window.location.search);
       const tokenPaciente = params.get('paciente');
 
       if (tokenPaciente) {
-        // Modo Portal Público do Paciente
         state.portalToken = tokenPaciente;
         await initPatientPortal(tokenPaciente);
       } else {
-        // Modo Painel Administrativo da Psicóloga
         await initAdminAuth();
       }
     });
@@ -670,18 +840,21 @@
 
     // ==================== CARREGAMENTO DE DADOS ADMIN ====================
     async function loadAllAdminData() {
-      const [resPac, resSes] = await Promise.all([
+      const [resPac, resSes, resLaudos] = await Promise.all([
         supabaseClient.from('pacientes').select('*').order('nome', { ascending: true }),
-        supabaseClient.from('sessoes').select('*').order('data_hora', { ascending: true })
+        supabaseClient.from('sessoes').select('*').order('data_hora', { ascending: true }),
+        supabaseClient.from('laudos').select('*').order('criado_em', { ascending: false })
       ]);
 
       if (resPac.data) state.pacientes = resPac.data;
       if (resSes.data) state.sessoes = resSes.data;
+      if (resLaudos.data) state.laudos = resLaudos.data;
 
       updateDashboardStats();
       populatePatientSelects();
       renderAgenda();
       renderPacientes();
+      renderLaudos();
       renderFinanceiro();
     }
 
@@ -690,7 +863,7 @@
       const mesAtual = new Date().toISOString().slice(0, 7);
 
       const sessoesHoje = state.sessoes.filter(s => s.data_hora.startsWith(hojeStr) && s.status !== 'cancelada').length;
-      const pacientesAtivos = state.pacientes.filter(p => p.ativo).length;
+      const pacientesAtivos = state.pacientes.filter(p => p.ativo !== false).length;
 
       let recebidoMes = 0;
       let pendenteTotal = 0;
@@ -713,7 +886,7 @@
     }
 
     function switchTab(tabName) {
-      ['agenda', 'pacientes', 'prontuario', 'financeiro'].forEach(t => {
+      ['agenda', 'pacientes', 'prontuario', 'laudos', 'financeiro'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         const btn = document.getElementById(`tab-btn-${t}`);
         btn.classList.remove('border-[#466556]', 'text-[#466556]');
@@ -913,6 +1086,13 @@
         state.pacientes.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
       document.getElementById('ses-paciente').innerHTML = options;
       document.getElementById('prontuario-paciente-select').innerHTML = options;
+      document.getElementById('laudo-paciente').innerHTML = options;
+
+      const filterLaudo = document.getElementById('filter-laudo-paciente');
+      const prevFilter = filterLaudo.value;
+      filterLaudo.innerHTML = `<option value="todos">Todos os Pacientes</option>` +
+        state.pacientes.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
+      if (prevFilter) filterLaudo.value = prevFilter;
     }
 
     function renderPacientes() {
@@ -1032,7 +1212,6 @@
 
       workspace.classList.remove('hidden');
 
-      // Preenche sessões do paciente para vínculo opcional
       const sessoesPac = state.sessoes.filter(s => s.paciente_id === pacienteId);
       document.getElementById('prontuario-sessao-select').innerHTML =
         `<option value="">Vincular a uma sessão (opcional)...</option>` +
@@ -1093,7 +1272,298 @@
       await loadProntuariosPaciente();
     }
 
-    // ==================== ABA 4: FINANCEIRO & RECIBOS ====================
+    // ==================== ABA 4: LAUDOS, ASSINATURA & HASH ====================
+    function initSignaturePad() {
+      sigCanvas = document.getElementById('signature-canvas');
+      if (!sigCanvas) return;
+      sigCtx = sigCanvas.getContext('2d');
+      sigCtx.strokeStyle = '#1f2937';
+      sigCtx.lineWidth = 2.4;
+      sigCtx.lineCap = 'round';
+      sigCtx.lineJoin = 'round';
+
+      const getPos = (e) => {
+        const rect = sigCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const scaleX = sigCanvas.width / rect.width;
+        const scaleY = sigCanvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      };
+
+      const startDraw = (e) => {
+        e.preventDefault();
+        isDrawingSig = true;
+        hasDrawnSig = true;
+        const pos = getPos(e);
+        sigCtx.beginPath();
+        sigCtx.moveTo(pos.x, pos.y);
+      };
+
+      const draw = (e) => {
+        if (!isDrawingSig) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        sigCtx.lineTo(pos.x, pos.y);
+        sigCtx.stroke();
+      };
+
+      const stopDraw = () => {
+        isDrawingSig = false;
+      };
+
+      sigCanvas.addEventListener('mousedown', startDraw);
+      sigCanvas.addEventListener('mousemove', draw);
+      window.addEventListener('mouseup', stopDraw);
+
+      sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+      sigCanvas.addEventListener('touchmove', draw, { passive: false });
+      window.addEventListener('touchend', stopDraw);
+    }
+
+    function clearSignaturePad() {
+      if (!sigCtx || !sigCanvas) return;
+      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+      hasDrawnSig = false;
+      document.getElementById('laudo-assinatura-existente').value = '';
+    }
+
+    function openLaudoModal(laudoId = null) {
+      if (state.pacientes.length === 0) {
+        alert('Cadastre pelo menos um paciente antes de emitir um laudo.');
+        switchTab('pacientes');
+        openPatientModal();
+        return;
+      }
+
+      document.getElementById('form-laudo').reset();
+      document.getElementById('laudo-id').value = '';
+      document.getElementById('laudo-disponivel-portal').checked = false;
+      document.getElementById('modal-laudo-title').textContent = 'Redigir Laudo / Documento';
+      clearSignaturePad();
+
+      if (laudoId) {
+        const l = state.laudos.find(item => item.id === laudoId);
+        if (l) {
+          document.getElementById('modal-laudo-title').textContent = 'Editar / Reassinar Documento';
+          document.getElementById('laudo-id').value = l.id;
+          document.getElementById('laudo-paciente').value = l.paciente_id;
+          document.getElementById('laudo-tipo').value = l.tipo_documento || 'Laudo Psicológico';
+          document.getElementById('laudo-titulo').value = l.titulo || '';
+          document.getElementById('laudo-finalidade').value = l.finalidade || '';
+          document.getElementById('laudo-conteudo').value = l.conteudo || '';
+          document.getElementById('laudo-disponivel-portal').checked = Boolean(l.disponivel_portal);
+          document.getElementById('laudo-assinatura-existente').value = l.assinatura_imagem || '';
+
+          if (l.assinatura_imagem) {
+            const img = new Image();
+            img.onload = () => {
+              sigCtx.drawImage(img, 0, 0, sigCanvas.width, sigCanvas.height);
+              hasDrawnSig = true;
+            };
+            img.src = l.assinatura_imagem;
+          }
+        }
+      }
+
+      document.getElementById('modal-laudo').classList.remove('hidden');
+    }
+
+    async function generateSha256(text) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function saveLaudo(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-laudo');
+      const id = document.getElementById('laudo-id').value;
+      const paciente_id = document.getElementById('laudo-paciente').value;
+      const tipo_documento = document.getElementById('laudo-tipo').value;
+      const titulo = document.getElementById('laudo-titulo').value.trim();
+      const finalidade = document.getElementById('laudo-finalidade').value.trim() || null;
+      const conteudo = document.getElementById('laudo-conteudo').value.trim();
+      const disponivel_portal = document.getElementById('laudo-disponivel-portal').checked;
+
+      let assinatura_imagem = document.getElementById('laudo-assinatura-existente').value || null;
+      if (hasDrawnSig && sigCanvas) {
+        assinatura_imagem = sigCanvas.toDataURL('image/png');
+      }
+
+      if (!assinatura_imagem) {
+        alert('Desenhe sua assinatura no quadro antes de salvar o documento.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Gerando assinatura e hash...';
+
+      const payloadBase = `${paciente_id}|${tipo_documento}|${titulo}|${finalidade || ''}|${conteudo}|${CONFIG_SISTEMA.CLINICA.crp}`;
+      const hash_sha256 = await generateSha256(payloadBase);
+
+      const payload = {
+        user_id: state.user.id,
+        paciente_id,
+        tipo_documento,
+        titulo,
+        finalidade,
+        conteudo,
+        assinatura_imagem,
+        hash_sha256,
+        disponivel_portal
+      };
+
+      let error;
+      if (id) {
+        ({ error } = await supabaseClient.from('laudos').update(payload).eq('id', id));
+      } else {
+        ({ error } = await supabaseClient.from('laudos').insert([payload]));
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Assinar e Salvar Documento';
+
+      if (error) {
+        alert('Erro ao salvar laudo: ' + error.message);
+        return;
+      }
+
+      closeModal('modal-laudo');
+      await loadAllAdminData();
+    }
+
+    function renderLaudos() {
+      const container = document.getElementById('laudos-list');
+      const filtroPac = document.getElementById('filter-laudo-paciente').value;
+
+      const lista = state.laudos.filter(l => filtroPac === 'todos' || l.paciente_id === filtroPac);
+
+      if (lista.length === 0) {
+        container.innerHTML = `<div class="bg-white p-8 rounded-2xl border border-[#e3ebe6] text-center text-sm text-gray-500">Nenhum laudo ou documento registrado ainda.</div>`;
+        return;
+      }
+
+      container.innerHTML = lista.map(l => {
+        const pac = state.pacientes.find(p => p.id === l.paciente_id) || { nome: 'Paciente', cpf: '', telefone: '', token_acesso: '' };
+        const dt = new Date(l.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+        return `
+          <div class="bg-white p-5 rounded-2xl border border-[#e3ebe6] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#e3ebe6] text-[#385145] font-semibold">
+                  ${escapeHtml(l.tipo_documento)}
+                </span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${l.disponivel_portal ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'}">
+                  ${l.disponivel_portal ? 'Liberado no Portal' : 'Sigilo (Só Consultório)'}
+                </span>
+                <span class="text-xs text-gray-400">• ${dt}</span>
+              </div>
+              <h4 class="font-semibold text-[#24302a] text-base">${escapeHtml(l.titulo)}</h4>
+              <p class="text-xs text-gray-600">
+                Paciente: <strong>${escapeHtml(pac.nome)}</strong>
+                ${l.finalidade ? ` • Finalidade: ${escapeHtml(l.finalidade)}` : ''}
+              </p>
+              <p class="text-[11px] font-mono text-gray-400 truncate max-w-xl">SHA-256: ${escapeHtml(l.hash_sha256)}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openLaudoViewModal('${l.id}', 'admin')"
+                class="px-3 py-1.5 rounded-xl bg-sage-primary text-white text-xs font-medium">
+                Ver / PDF A4
+              </button>
+              <button onclick="openLaudoModal('${l.id}')"
+                class="px-3 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-medium">
+                Editar
+              </button>
+              <button onclick="sendLaudoWhatsApp('${l.id}')"
+                class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-medium">
+                WhatsApp
+              </button>
+              <button onclick="deleteLaudo('${l.id}')"
+                class="px-2.5 py-1.5 rounded-xl text-gray-400 hover:text-red-600 text-xs">
+                Excluir
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function sendLaudoWhatsApp(laudoId) {
+      const l = state.laudos.find(item => item.id === laudoId);
+      const pac = state.pacientes.find(p => p.id === l?.paciente_id);
+      if (!l || !pac) return;
+
+      const portalUrl = `${window.location.origin}${window.location.pathname}?paciente=${pac.token_acesso}`;
+      const textoPortal = l.disponivel_portal
+        ? `\n\nO documento já está disponível para consulta/impressão no seu portal:\n${portalUrl}`
+        : `\n\nCombinaremos a entrega/retirada segura diretamente com você.`;
+
+      const msg = `Olá, ${pac.nome}! Informo que o documento "${l.titulo}" (${l.tipo_documento}) foi emitido e assinado.${textoPortal}`;
+      const fone = (pac.telefone || '').replace(/\D/g, '');
+      const foneCompleto = fone.startsWith('55') ? fone : `55${fone}`;
+      window.open(`https://wa.me/${foneCompleto}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    async function deleteLaudo(laudoId) {
+      if (!confirm('Deseja excluir permanentemente este documento?')) return;
+      const { error } = await supabaseClient.from('laudos').delete().eq('id', laudoId);
+      if (error) {
+        alert('Erro ao excluir documento: ' + error.message);
+        return;
+      }
+      await loadAllAdminData();
+    }
+
+    function openLaudoViewModal(laudoId, origem = 'admin') {
+      let l, pac;
+      if (origem === 'portal' && state.portalData) {
+        l = (state.portalData.laudos || []).find(item => item.id === laudoId);
+        pac = state.portalData.paciente;
+      } else {
+        l = state.laudos.find(item => item.id === laudoId);
+        pac = state.pacientes.find(p => p.id === l?.paciente_id);
+      }
+      if (!l) return;
+
+      const c = CONFIG_SISTEMA.CLINICA;
+      const dt = new Date(l.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      document.getElementById('lv-tipo').textContent = l.tipo_documento;
+      document.getElementById('lv-titulo').textContent = l.titulo;
+      document.getElementById('lv-clinica').textContent = `${c.nome} • ${c.cidadeUf}`;
+      document.getElementById('lv-data').textContent = `${c.cidadeUf}, ${dt}`;
+      document.getElementById('lv-id').textContent = `DOC-${l.id.slice(0, 8).toUpperCase()}`;
+
+      document.getElementById('lv-paciente-info').innerHTML =
+        `<strong>Paciente:</strong> ${escapeHtml(pac?.nome || '—')} ${pac?.cpf ? `• <strong>CPF:</strong> ${escapeHtml(pac.cpf)}` : ''}`;
+      document.getElementById('lv-finalidade-info').innerHTML =
+        `<strong>Finalidade:</strong> ${escapeHtml(l.finalidade || 'Registro clínico / uso do interessado')}`;
+      document.getElementById('lv-conteudo').textContent = l.conteudo;
+      document.getElementById('lv-hash').textContent = l.hash_sha256 || 'Não gerado';
+
+      const imgEl = document.getElementById('lv-assinatura-img');
+      if (l.assinatura_imagem) {
+        imgEl.src = l.assinatura_imagem;
+        imgEl.classList.remove('hidden');
+      } else {
+        imgEl.classList.add('hidden');
+      }
+
+      document.getElementById('lv-prof-nome').textContent = c.profissional;
+      document.getElementById('lv-prof-crp').textContent = `Psicóloga • ${c.crp}`;
+
+      document.getElementById('modal-laudo-view').classList.remove('hidden');
+    }
+
+    // ==================== ABA 5: FINANCEIRO & RECIBOS ====================
     function renderFinanceiro() {
       const tbody = document.getElementById('financeiro-table-body');
       const filter = document.getElementById('filter-fin-status').value;
@@ -1183,6 +1653,7 @@
       document.getElementById('portal-pix-key').textContent = data.paciente.chave_pix || CONFIG_SISTEMA.CLINICA.chavePix;
 
       renderPortalSessions();
+      renderPortalLaudos();
     }
 
     function renderPortalSessions() {
@@ -1237,6 +1708,37 @@
                 </button>
               ` : ''}
             </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPortalLaudos() {
+      const section = document.getElementById('portal-laudos-section');
+      const listEl = document.getElementById('portal-laudos-list');
+      const laudos = state.portalData.laudos || [];
+
+      if (laudos.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      listEl.innerHTML = laudos.map(l => {
+        const dt = new Date(l.criado_em).toLocaleDateString('pt-BR');
+        return `
+          <div class="bg-white p-5 rounded-2xl border border-[#e3ebe6] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#e3ebe6] text-[#385145] font-semibold">
+                ${escapeHtml(l.tipo_documento)}
+              </span>
+              <h4 class="text-base font-bold text-[#24302a] mt-1">${escapeHtml(l.titulo)}</h4>
+              <p class="text-xs text-gray-500 mt-0.5">Emitido em ${dt} • Assinado digitalmente</p>
+            </div>
+            <button onclick="openLaudoViewModal('${l.id}', 'portal')"
+              class="px-4 py-2 rounded-xl bg-sage-primary text-white text-xs font-medium shadow-sm whitespace-nowrap">
+              Abrir / Salvar PDF
+            </button>
           </div>
         `;
       }).join('');
@@ -1369,7 +1871,6 @@
       });
     }
 
-    // Conversor simples de valor numérico para reais por extenso
     function numeroParaReaisExtenso(valor) {
       const unidades = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
       const dezA19 = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
