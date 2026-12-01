@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espaço Serena | Gestão Clínica & Portal do Paciente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sage-50: #f4f7f5;
+      --sage-100: #e3ebe6;
+      --sage-200: #c6d7cd;
+      --sage-500: #5a7d6c;
+      --sage-600: #466556;
+      --sage-700: #385145;
+      --cream: #faf9f6;
+      --ink: #24302a;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--cream);
+      color: var(--ink);
+    }
+    .font-serif-editorial {
+      font-family: 'Lora', serif;
+    }
+    .bg-sage-primary { background-color: var(--sage-600); }
+    .bg-sage-primary:hover { background-color: var(--sage-700); }
+    .bg-sage-soft { background-color: var(--sage-50); }
+    .text-sage-primary { color: var(--sage-600); }
+    .border-sage-soft { border-color: var(--sage-200); }
+
+    /* Estilos exclusivos para impressão do Recibo A4 */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #receipt-print-area, #receipt-print-area * {
+        visibility: visible !important;
+      }
+      #receipt-print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 24px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ==================== TELA DE CARREGAMENTO ==================== -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#faf9f6] z-50 flex flex-col items-center justify-center">
+    <div class="w-12 h-12 rounded-full border-4 border-[#c6d7cd] border-t-[#466556] animate-spin mb-4"></div>
+    <p class="text-sm text-[#466556] font-medium">Conectando ao consultório...</p>
+  </div>
+
+  <!-- ==================== TELA DE LOGIN DA PSICÓLOGA ==================== -->
+  <div id="login-view" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-[#e3ebe6] p-8">
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#e3ebe6] text-[#385145] mb-4">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <h1 id="login-clinic-name" class="font-serif-editorial text-2xl font-semibold text-[#24302a]">Espaço Serena Psicologia</h1>
+        <p class="text-sm text-gray-500 mt-1">Acesso restrito à profissional responsável</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 uppercase tracking-wider mb-1">E-mail profissional</label>
+          <input type="email" id="login-email" required placeholder="psicologa@clinica.com.br"
+            class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#466556] text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 uppercase tracking-wider mb-1">Senha</label>
+          <input type="password" id="login-password" required placeholder="••••••••"
+            class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#466556] text-sm" />
+        </div>
+        <p id="login-error" class="hidden text-xs text-red-600 bg-red-50 p-2.5 rounded-lg"></p>
+        <button type="submit" id="btn-login"
+          class="w-full py-3 rounded-xl bg-sage-primary text-white font-medium text-sm transition shadow-sm">
+          Entrar no Consultório
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PAINEL ADMINISTRATIVO (PSICÓLOGA) ==================== -->
+  <div id="admin-view" class="hidden min-h-screen flex flex-col">
+    <!-- Topbar -->
+    <header class="bg-white border-b border-[#e3ebe6] sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-[#e3ebe6] text-[#385145] flex items-center justify-center font-serif-editorial font-bold">
+            S
+          </div>
+          <div>
+            <h1 id="header-clinic-name" class="font-serif-editorial font-semibold text-base text-[#24302a] leading-tight">Espaço Serena</h1>
+            <p id="header-prof-info" class="text-xs text-gray-500">Dra. Helena Vasconcelos • CRP 08/00000</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button onclick="openNewSessionModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sage-primary text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            <span>+ Nova Sessão</span>
+          </button>
+          <button onclick="handleLogout()" title="Sair do sistema"
+            class="px-3 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-medium">
+            Sair
+          </button>
+        </div>
+      </div>
+
+      <!-- Abas de Navegação -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 overflow-x-auto border-t border-gray-100">
+        <button onclick="switchTab('agenda')" id="tab-btn-agenda"
+          class="tab-btn py-3 text-sm font-medium border-b-2 border-[#466556] text-[#466556] whitespace-nowrap">
+          Agenda & Atendimentos
+        </button>
+        <button onclick="switchTab('pacientes')" id="tab-btn-pacientes"
+          class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
+          Pacientes & Links
+        </button>
+        <button onclick="switchTab('prontuario')" id="tab-btn-prontuario"
+          class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
+          Prontuário Clínico (Sigiloso)
+        </button>
+        <button onclick="switchTab('financeiro')" id="tab-btn-financeiro"
+          class="tab-btn py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap">
+          Financeiro & Recibos
+        </button>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- Cards de Resumo -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6]">
+          <p class="text-xs text-gray-500">Sessões Hoje</p>
+          <p id="stat-hoje" class="text-2xl font-semibold text-[#24302a] mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6]">
+          <p class="text-xs text-gray-500">Pacientes Ativos</p>
+          <p id="stat-pacientes" class="text-2xl font-semibold text-[#24302a] mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6]">
+          <p class="text-xs text-gray-500">Recebido no Mês</p>
+          <p id="stat-recebido" class="text-2xl font-semibold text-[#466556] mt-1">R$ 0,00</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6]">
+          <p class="text-xs text-gray-500">A Receber (Pendente)</p>
+          <p id="stat-pendente" class="text-2xl font-semibold text-amber-700 mt-1">R$ 0,00</p>
+        </div>
+      </div>
+
+      <!-- ========== ABA 1: AGENDA ========== -->
+      <section id="tab-agenda" class="space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-agenda-periodo" onchange="renderAgenda()"
+              class="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white">
+              <option value="proximos">Próximas & Hoje</option>
+              <option value="hoje">Somente Hoje</option>
+              <option value="semana">Próximos 7 dias</option>
+              <option value="todas">Histórico Completo</option>
+            </select>
+            <select id="filter-agenda-status" onchange="renderAgenda()"
+              class="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white">
+              <option value="todos">Todos os Status</option>
+              <option value="agendada">Agendadas</option>
+              <option value="confirmada">Confirmadas</option>
+              <option value="realizada">Realizadas</option>
+              <option value="falta_cobrada">Falta Cobrada</option>
+              <option value="cancelada">Canceladas</option>
+            </select>
+          </div>
+          <button onclick="openNewSessionModal()"
+            class="px-4 py-2 rounded-xl bg-[#e3ebe6] text-[#385145] hover:bg-[#d3e0d8] text-xs sm:text-sm font-medium transition">
+            + Agendar Sessão / Recorrência
+          </button>
+        </div>
+
+        <div id="agenda-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ========== ABA 2: PACIENTES ========== -->
+      <section id="tab-pacientes" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-wrap items-center justify-between gap-3">
+          <input type="text" id="search-paciente" oninput="renderPacientes()" placeholder="Buscar paciente por nome ou CPF..."
+            class="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#466556]" />
+          <button onclick="openPatientModal()"
+            class="px-4 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium transition">
+            + Cadastrar Paciente
+          </button>
+        </div>
+
+        <div id="pacientes-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ========== ABA 3: PRONTUÁRIO CLÍNICO ========== -->
+      <section id="tab-prontuario" class="hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-[#e3ebe6]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+            <div>
+              <h2 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Evolução Clínica & Prontuário</h2>
+              <p class="text-xs text-gray-500">Acesso exclusivo com criptografia e RLS. Pacientes nunca visualizam este módulo.</p>
+            </div>
+            <select id="prontuario-paciente-select" onchange="loadProntuariosPaciente()"
+              class="px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white min-w-[240px]">
+              <option value="">Selecione um paciente...</option>
+            </select>
+          </div>
+
+          <div id="prontuario-workspace" class="hidden mt-5 space-y-5">
+            <div class="bg-[#f4f7f5] p-4 rounded-xl border border-[#c6d7cd]">
+              <label class="block text-xs font-semibold text-[#385145] uppercase tracking-wider mb-2">
+                Nova Evolução / Registro de Sessão
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                <select id="prontuario-sessao-select" class="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+                  <option value="">Vincular a uma sessão (opcional)...</option>
+                </select>
+                <div class="text-xs text-gray-500 flex items-center">
+                  Dica: Registre queixas, intervenções e evolução conforme resolução do CFP.
+                </div>
+              </div>
+              <textarea id="prontuario-texto" rows="4" placeholder="Escreva aqui o registro técnico da sessão..."
+                class="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#466556] bg-white"></textarea>
+              <div class="flex justify-end mt-3">
+                <button onclick="saveProntuario()"
+                  class="px-4 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium transition">
+                  Salvar Evolução no Prontuário
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Histórico Clínico Registrado</h3>
+              <div id="prontuario-historico" class="space-y-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== ABA 4: FINANCEIRO & RECIBOS ========== -->
+      <section id="tab-financeiro" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Controle Financeiro & Emissão de Recibos</h2>
+            <p class="text-xs text-gray-500">Dê baixa nos pagamentos e emita recibos válidos para reembolso de plano ou IRPF.</p>
+          </div>
+          <select id="filter-fin-status" onchange="renderFinanceiro()"
+            class="px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+            <option value="todos">Todos os Lançamentos</option>
+            <option value="pendente">Pagamentos Pendentes</option>
+            <option value="pago">Pagos (Liberar Recibo)</option>
+          </select>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#e3ebe6] overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#f4f7f5] text-xs font-semibold text-[#385145] uppercase tracking-wider border-b border-[#e3ebe6]">
+                  <th class="py-3 px-4">Data / Hora</th>
+                  <th class="py-3 px-4">Paciente</th>
+                  <th class="py-3 px-4">Status Sessão</th>
+                  <th class="py-3 px-4">Valor</th>
+                  <th class="py-3 px-4">Pagamento</th>
+                  <th class="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="financeiro-table-body" class="divide-y divide-gray-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== PORTAL PÚBLICO DO PACIENTE (?paciente=TOKEN) ==================== -->
+  <div id="patient-portal-view" class="hidden min-h-screen flex flex-col">
+    <header class="bg-white border-b border-[#e3ebe6]">
+      <div class="max-w-3xl mx-auto px-4 py-5 flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-[#466556] font-semibold">Portal do Paciente</p>
+          <h1 id="portal-clinic-name" class="font-serif-editorial text-xl font-semibold text-[#24302a]">Espaço Serena Psicologia</h1>
+        </div>
+        <div class="text-right">
+          <p id="portal-prof-name" class="text-sm font-medium text-[#24302a]">Dra. Helena Vasconcelos</p>
+          <p id="portal-prof-crp" class="text-xs text-gray-500">CRP 08/00000</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 space-y-6">
+      <div id="portal-invalid" class="hidden bg-white p-8 rounded-2xl border border-[#e3ebe6] text-center">
+        <h2 class="font-serif-editorial text-xl font-semibold text-[#24302a]">Link não encontrado ou inativo</h2>
+        <p class="text-sm text-gray-500 mt-2">Solicite um novo link de acompanhamento diretamente com sua psicóloga.</p>
+      </div>
+
+      <div id="portal-content" class="hidden space-y-6">
+        <!-- Boas-vindas -->
+        <div class="bg-white p-6 rounded-2xl border border-[#e3ebe6] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs text-gray-500">Olá,</p>
+            <h2 id="portal-patient-name" class="font-serif-editorial text-2xl font-semibold text-[#24302a]">Paciente</h2>
+            <p class="text-xs text-gray-500 mt-1">Acompanhe seus horários, acesse o link da chamada e emita seus recibos.</p>
+          </div>
+          <div class="bg-[#f4f7f5] p-3.5 rounded-xl border border-[#c6d7cd] text-xs">
+            <p class="font-semibold text-[#385145]">Chave Pix para Pagamento:</p>
+            <p id="portal-pix-key" class="text-gray-700 mt-0.5 select-all font-mono">financeiro@espacoserena.com.br</p>
+            <button onclick="copyPortalPix()" class="mt-2 text-[#466556] font-semibold underline">Copiar chave Pix</button>
+          </div>
+        </div>
+
+        <!-- Lista de Sessões do Paciente -->
+        <div>
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Suas Sessões</h3>
+          <div id="portal-sessions-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: NOVO / EDITAR PACIENTE ==================== -->
+  <div id="modal-patient" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <h3 id="modal-patient-title" class="font-serif-editorial text-lg font-semibold text-[#24302a]">Cadastrar Paciente</h3>
+        <button onclick="closeModal('modal-patient')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
+      </div>
+
+      <form id="form-patient" onsubmit="savePatient(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="pac-id" />
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Nome Completo do Paciente *</label>
+          <input type="text" id="pac-nome" required class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">CPF (para Recibo)</label>
+            <input type="text" id="pac-cpf" placeholder="000.000.000-00" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">WhatsApp (com DDD)</label>
+            <input type="text" id="pac-telefone" placeholder="43999999999" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Modalidade Padrão</label>
+            <select id="pac-modalidade" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="online">Online (Videochamada)</option>
+              <option value="presencial">Presencial (Consultório)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Valor por Sessão (R$)</label>
+            <input type="number" step="0.01" id="pac-valor" value="150.00" required class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+
+        <!-- Campos extras salvos em dados_profissional_recibo para emissão completa -->
+        <div class="pt-2 border-t border-gray-100">
+          <p class="text-xs font-semibold text-[#466556] mb-2">Dados Opcionais para Recibo / Reembolso</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">Responsável Financeiro (se menor/outro)</label>
+              <input type="text" id="pac-resp-nome" placeholder="Nome do pagador (opcional)" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">CPF do Responsável Financeiro</label>
+              <input type="text" id="pac-resp-cpf" placeholder="000.000.000-00" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="block text-xs font-medium text-gray-700 mb-1">Endereço Completo (opcional para recibo)</label>
+            <input type="text" id="pac-endereco" placeholder="Rua, número, bairro, cidade/UF" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('modal-patient')" class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium">Salvar Paciente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NOVA SESSÃO (COM DURAÇÃO E RECORRÊNCIA) ==================== -->
+  <div id="modal-new-session" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <h3 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Agendar Sessão</h3>
+        <button onclick="closeModal('modal-new-session')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
+      </div>
+
+      <form id="form-session" onsubmit="saveNewSession(event)" class="space-y-4 mt-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Paciente *</label>
+          <select id="ses-paciente" onchange="onSessionPatientChange()" required class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+            <option value="">Selecione o paciente...</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Data *</label>
+            <input type="date" id="ses-data" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Horário *</label>
+            <input type="time" id="ses-hora" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Duração</label>
+            <select id="ses-duracao" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="50" selected>50 min (Padrão)</option>
+              <option value="30">30 min</option>
+              <option value="60">60 min</option>
+              <option value="90">90 min</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Modalidade</label>
+            <select id="ses-modalidade" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="online">Online</option>
+              <option value="presencial">Presencial</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Valor da Sessão (R$)</label>
+            <input type="number" step="0.01" id="ses-valor" required class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Recorrência Semanal</label>
+            <select id="ses-recorrencia" class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-white">
+              <option value="1">Sessão única (não repetir)</option>
+              <option value="2">Repetir por 2 semanas</option>
+              <option value="4">Repetir por 4 semanas (1 mês)</option>
+              <option value="8">Repetir por 8 semanas (2 meses)</option>
+              <option value="12">Repetir por 12 semanas (3 meses)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Link da Videochamada (Meet/Zoom)</label>
+            <input type="url" id="ses-link" placeholder="https://meet.google.com/..." class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('modal-new-session')" class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium">Confirmar Agendamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECIBO OFICIAL A4 ==================== -->
+  <div id="modal-receipt" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100 no-print">
+        <h3 class="font-serif-editorial text-lg font-semibold text-[#24302a]">Emissão de Recibo Oficial</h3>
+        <button onclick="closeModal('modal-receipt')" class="text-gray-400 hover:text-gray-600 text-xl">×</button>
+      </div>
+
+      <!-- Controles opcionais antes de imprimir -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 p-3.5 bg-[#f4f7f5] rounded-xl border border-[#c6d7cd] no-print">
+        <div>
+          <label class="block text-xs font-medium text-[#385145] mb-1">Forma de Pagamento</label>
+          <select id="rec-forma-pagamento" onchange="refreshReceiptPreview()" class="w-full px-3 py-1.5 rounded-lg border border-gray-200 text-xs bg-white">
+            <option value="Pix">Transferência via Pix</option>
+            <option value="Transferência Bancária">Transferência Bancária (TED/DOC)</option>
+            <option value="Cartão de Crédito/Débito">Cartão de Crédito/Débito</option>
+            <option value="Dinheiro">Espécie (Dinheiro)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#385145] mb-1">CID / Código TUSS (Opcional p/ Reembolso)</label>
+          <input type="text" id="rec-cid-opcional" oninput="refreshReceiptPreview()" placeholder="Ex: TUSS 50000470 (opcional)"
+            class="w-full px-3 py-1.5 rounded-lg border border-gray-200 text-xs bg-white" />
+        </div>
+      </div>
+
+      <!-- Área Imprimível do Recibo -->
+      <div id="receipt-print-area" class="border border-gray-300 rounded-xl p-8 bg-white text-gray-800 space-y-6">
+        <div class="flex justify-between items-start border-b border-gray-200 pb-4">
+          <div>
+            <h2 id="rec-clinica-nome" class="font-serif-editorial text-xl font-bold text-[#24302a]">Espaço Serena Psicologia</h2>
+            <p id="rec-prof-nome" class="text-sm font-medium text-gray-700 mt-0.5">Dra. Helena Vasconcelos</p>
+            <p id="rec-prof-doc" class="text-xs text-gray-500">CRP 08/00000 • CPF/CNPJ: 000.000.000-00</p>
+            <p id="rec-clinica-end" class="text-xs text-gray-500">Rua Exemplo, 123 - Centenário do Sul - PR</p>
+          </div>
+          <div class="text-right">
+            <span class="inline-block px-3 py-1 bg-gray-100 rounded-md text-xs font-bold tracking-wider uppercase text-gray-700">
+              Recibo de Honorários
+            </span>
+            <p id="rec-numero" class="text-xs font-mono text-gray-500 mt-1.5">Nº REC-2026-0001</p>
+            <p id="rec-valor-destaque" class="text-lg font-bold text-[#24302a] mt-1">R$ 150,00</p>
+          </div>
+        </div>
+
+        <div class="text-sm leading-relaxed space-y-3 text-justify">
+          <p id="rec-corpo-texto"></p>
+          <p id="rec-detalhes-sessao" class="text-xs text-gray-600 bg-gray-50 p-3 rounded-lg border border-gray-200"></p>
+        </div>
+
+        <div class="pt-8 flex flex-col sm:flex-row justify-between items-end gap-6">
+          <div class="text-xs text-gray-500">
+            <p id="rec-local-data">Centenário do Sul - PR, 01 de dezembro de 2026.</p>
+          </div>
+          <div class="text-center w-64">
+            <div class="border-t border-gray-800 pt-1.5">
+              <p id="rec-assinatura-nome" class="text-xs font-semibold text-gray-800">Dra. Helena Vasconcelos</p>
+              <p id="rec-assinatura-crp" class="text-[11px] text-gray-500">Psicóloga • CRP 08/00000</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-5 no-print">
+        <button onclick="closeModal('modal-receipt')" class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Fechar</button>
+        <button onclick="window.print()" class="px-5 py-2 rounded-xl bg-sage-primary text-white text-sm font-medium shadow-sm">
+          Imprimir / Salvar PDF (A4)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT PRINCIPAL ==================== -->
+  <script>
+    /**
+     * CONFIGURAÇÃO CENTRALIZADA DO SISTEMA
+     * Altere aqui os dados da clínica/profissional quando desejar.
+     */
+    const CONFIG_SISTEMA = {
+      SUPABASE_URL: 'https://qryreqpaxwylgblogxbk.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_i8jY70ZGZNe1LtQCBs479g_FaNj6BvE',
+      CLINICA: {
+        nome: 'Espaço Serena Psicologia',
+        profissional: 'Dra. Helena Vasconcelos',
+        crp: 'CRP 08/00000',
+        cpfCnpj: '000.000.000-00',
+        endereco: 'Rua Exemplo, 123 - Sala 402, Centro',
+        cidadeUf: 'Centenário do Sul - PR',
+        telefoneWhatsapp: '5543999999999',
+        chavePix: 'financeiro@espacoserena.com.br',
+        tipoChavePix: 'E-mail'
+      }
+    };
+
+    // Inicializa o cliente Supabase
+    const supabaseClient = window.supabase.createClient(
+      CONFIG_SISTEMA.SUPABASE_URL,
+      CONFIG_SISTEMA.SUPABASE_ANON_KEY
+    );
+
+    // Estado global em memória
+    let state = {
+      user: null,
+      pacientes: [],
+      sessoes: [],
+      portalData: null,
+      portalToken: null,
+      currentReceiptContext: null
+    };
+
+    // ==================== INICIALIZAÇÃO ====================
+    document.addEventListener('DOMContentLoaded', async () => {
+      applySystemConfigToUI();
+
+      const params = new URLSearchParams(window.location.search);
+      const tokenPaciente = params.get('paciente');
+
+      if (tokenPaciente) {
+        // Modo Portal Público do Paciente
+        state.portalToken = tokenPaciente;
+        await initPatientPortal(tokenPaciente);
+      } else {
+        // Modo Painel Administrativo da Psicóloga
+        await initAdminAuth();
+      }
+    });
+
+    function applySystemConfigToUI() {
+      const c = CONFIG_SISTEMA.CLINICA;
+      document.getElementById('login-clinic-name').textContent = c.nome;
+      document.getElementById('header-clinic-name').textContent = c.nome;
+      document.getElementById('header-prof-info').textContent = `${c.profissional} • ${c.crp}`;
+      document.getElementById('portal-clinic-name').textContent = c.nome;
+      document.getElementById('portal-prof-name').textContent = c.profissional;
+      document.getElementById('portal-prof-crp').textContent = c.crp;
+    }
+
+    // ==================== AUTENTICAÇÃO ADMIN ====================
+    async function initAdminAuth() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      document.getElementById('loading-screen').classList.add('hidden');
+
+      if (session && session.user) {
+        state.user = session.user;
+        showAdminView();
+        await loadAllAdminData();
+      } else {
+        document.getElementById('login-view').classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('btn-login');
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Autenticando...';
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = 'Entrar no Consultório';
+
+      if (error) {
+        errEl.textContent = 'E-mail ou senha inválidos. Verifique seu acesso no Supabase Auth.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      state.user = data.user;
+      document.getElementById('login-view').classList.add('hidden');
+      showAdminView();
+      await loadAllAdminData();
+    });
+
+    async function handleLogout() {
+      await supabaseClient.auth.signOut();
+      window.location.reload();
+    }
+
+    function showAdminView() {
+      document.getElementById('admin-view').classList.remove('hidden');
+    }
+
+    // ==================== CARREGAMENTO DE DADOS ADMIN ====================
+    async function loadAllAdminData() {
+      const [resPac, resSes] = await Promise.all([
+        supabaseClient.from('pacientes').select('*').order('nome', { ascending: true }),
+        supabaseClient.from('sessoes').select('*').order('data_hora', { ascending: true })
+      ]);
+
+      if (resPac.data) state.pacientes = resPac.data;
+      if (resSes.data) state.sessoes = resSes.data;
+
+      updateDashboardStats();
+      populatePatientSelects();
+      renderAgenda();
+      renderPacientes();
+      renderFinanceiro();
+    }
+
+    function updateDashboardStats() {
+      const hojeStr = new Date().toISOString().slice(0, 10);
+      const mesAtual = new Date().toISOString().slice(0, 7);
+
+      const sessoesHoje = state.sessoes.filter(s => s.data_hora.startsWith(hojeStr) && s.status !== 'cancelada').length;
+      const pacientesAtivos = state.pacientes.filter(p => p.ativo).length;
+
+      let recebidoMes = 0;
+      let pendenteTotal = 0;
+
+      state.sessoes.forEach(s => {
+        if (s.status === 'cancelada') return;
+        const val = Number(s.valor_cobrado || 0);
+        if (s.status_pagamento === 'pago' && s.data_hora.startsWith(mesAtual)) {
+          recebidoMes += val;
+        }
+        if (s.status_pagamento === 'pendente') {
+          pendenteTotal += val;
+        }
+      });
+
+      document.getElementById('stat-hoje').textContent = sessoesHoje;
+      document.getElementById('stat-pacientes').textContent = pacientesAtivos;
+      document.getElementById('stat-recebido').textContent = formatBRL(recebidoMes);
+      document.getElementById('stat-pendente').textContent = formatBRL(pendenteTotal);
+    }
+
+    function switchTab(tabName) {
+      ['agenda', 'pacientes', 'prontuario', 'financeiro'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.remove('border-[#466556]', 'text-[#466556]');
+        btn.classList.add('border-transparent', 'text-gray-500');
+      });
+
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.add('border-[#466556]', 'text-[#466556]');
+      activeBtn.classList.remove('border-transparent', 'text-gray-500');
+    }
+
+    // ==================== ABA 1: AGENDA ====================
+    function renderAgenda() {
+      const container = document.getElementById('agenda-list');
+      const periodo = document.getElementById('filter-agenda-periodo').value;
+      const statusFilter = document.getElementById('filter-agenda-status').value;
+
+      const agora = new Date();
+      const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+      const fimHoje = new Date(inicioHoje.getTime() + 86400000);
+      const fimSemana = new Date(inicioHoje.getTime() + 7 * 86400000);
+
+      let filtradas = state.sessoes.filter(s => {
+        const dt = new Date(s.data_hora);
+        if (periodo === 'hoje' && (dt < inicioHoje || dt >= fimHoje)) return false;
+        if (periodo === 'semana' && (dt < inicioHoje || dt >= fimSemana)) return false;
+        if (periodo === 'proximos' && dt < inicioHoje) return false;
+        if (statusFilter !== 'todos' && s.status !== statusFilter) return false;
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        container.innerHTML = `<div class="bg-white p-8 rounded-2xl border border-[#e3ebe6] text-center text-sm text-gray-500">Nenhuma sessão encontrada para este filtro.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtradas.map(s => {
+        const pac = state.pacientes.find(p => p.id === s.paciente_id) || { nome: 'Paciente', telefone: '', token_acesso: '' };
+        const dt = new Date(s.data_hora);
+        const dataFmt = dt.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+        const horaFmt = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        return `
+          <div class="bg-white p-4 rounded-2xl border border-[#e3ebe6] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-start gap-4">
+              <div class="bg-[#f4f7f5] px-3 py-2 rounded-xl text-center min-w-[82px] border border-[#e3ebe6]">
+                <p class="text-xs font-medium text-[#466556] capitalize">${dataFmt}</p>
+                <p class="text-base font-bold text-[#24302a]">${horaFmt}</p>
+                <p class="text-[11px] text-gray-500">${s.duracao_minutos || 50} min</p>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="font-semibold text-[#24302a]">${escapeHtml(pac.nome)}</h4>
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${getStatusBadgeClass(s.status)}">
+                    ${formatStatusLabel(s.status)}
+                  </span>
+                  <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 capitalize">
+                    ${s.modalidade}
+                  </span>
+                </div>
+                <p class="text-xs text-gray-500 mt-1">
+                  Valor: <strong>${formatBRL(s.valor_cobrado)}</strong> • Pagamento:
+                  <span class="${s.status_pagamento === 'pago' ? 'text-emerald-700 font-semibold' : 'text-amber-700'}">
+                    ${s.status_pagamento === 'pago' ? 'Pago' : 'Pendente'}
+                  </span>
+                </p>
+                ${s.link_reuniao ? `<a href="${escapeHtml(s.link_reuniao)}" target="_blank" class="inline-block text-xs text-[#466556] underline mt-1">Abrir link da sala online</a>` : ''}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="updateSessionStatus('${s.id}', this.value)"
+                class="px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs bg-white">
+                <option value="agendada" ${s.status === 'agendada' ? 'selected' : ''}>Agendada</option>
+                <option value="confirmada" ${s.status === 'confirmada' ? 'selected' : ''}>Confirmada</option>
+                <option value="realizada" ${s.status === 'realizada' ? 'selected' : ''}>Realizada</option>
+                <option value="falta_justificada" ${s.status === 'falta_justificada' ? 'selected' : ''}>Falta Justificada</option>
+                <option value="falta_cobrada" ${s.status === 'falta_cobrada' ? 'selected' : ''}>Falta Cobrada</option>
+                <option value="cancelada" ${s.status === 'cancelada' ? 'selected' : ''}>Cancelada</option>
+              </select>
+
+              <button onclick="sendWhatsAppReminder('${pac.id}', '${s.id}')"
+                class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-medium">
+                WhatsApp
+              </button>
+
+              <button onclick="deleteSession('${s.id}')" title="Excluir sessão"
+                class="px-2.5 py-1.5 rounded-xl text-gray-400 hover:text-red-600 text-xs">
+                Excluir
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openNewSessionModal() {
+      if (state.pacientes.length === 0) {
+        alert('Cadastre pelo menos um paciente antes de agendar uma sessão.');
+        switchTab('pacientes');
+        openPatientModal();
+        return;
+      }
+      document.getElementById('form-session').reset();
+      document.getElementById('ses-data').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('ses-hora').value = '09:00';
+      document.getElementById('modal-new-session').classList.remove('hidden');
+    }
+
+    function onSessionPatientChange() {
+      const pacId = document.getElementById('ses-paciente').value;
+      const pac = state.pacientes.find(p => p.id === pacId);
+      if (pac) {
+        document.getElementById('ses-modalidade').value = pac.modalidade || 'online';
+        document.getElementById('ses-valor').value = Number(pac.valor_sessao || 0).toFixed(2);
+      }
+    }
+
+    async function saveNewSession(e) {
+      e.preventDefault();
+      const paciente_id = document.getElementById('ses-paciente').value;
+      const dataStr = document.getElementById('ses-data').value;
+      const horaStr = document.getElementById('ses-hora').value;
+      const duracao_minutos = parseInt(document.getElementById('ses-duracao').value, 10);
+      const modalidade = document.getElementById('ses-modalidade').value;
+      const valor_cobrado = parseFloat(document.getElementById('ses-valor').value);
+      const recorrencia = parseInt(document.getElementById('ses-recorrencia').value, 10);
+      const link_reuniao = document.getElementById('ses-link').value.trim() || null;
+
+      const baseDate = new Date(`${dataStr}T${horaStr}:00`);
+      const novasSessoes = [];
+
+      for (let i = 0; i < recorrencia; i++) {
+        const dt = new Date(baseDate.getTime() + i * 7 * 86400000);
+        novasSessoes.push({
+          user_id: state.user.id,
+          paciente_id,
+          data_hora: dt.toISOString(),
+          duracao_minutos,
+          modalidade,
+          link_reuniao,
+          valor_cobrado,
+          status: 'agendada',
+          status_pagamento: 'pendente'
+        });
+      }
+
+      const { error } = await supabaseClient.from('sessoes').insert(novasSessoes);
+      if (error) {
+        alert('Erro ao salvar agendamento: ' + error.message);
+        return;
+      }
+
+      closeModal('modal-new-session');
+      await loadAllAdminData();
+    }
+
+    async function updateSessionStatus(sessaoId, newStatus) {
+      const { error } = await supabaseClient.from('sessoes').update({ status: newStatus }).eq('id', sessaoId);
+      if (error) {
+        alert('Erro ao atualizar status: ' + error.message);
+        return;
+      }
+      await loadAllAdminData();
+    }
+
+    async function deleteSession(sessaoId) {
+      if (!confirm('Deseja realmente excluir este agendamento?')) return;
+      const { error } = await supabaseClient.from('sessoes').delete().eq('id', sessaoId);
+      if (error) {
+        alert('Erro ao excluir: ' + error.message);
+        return;
+      }
+      await loadAllAdminData();
+    }
+
+    function sendWhatsAppReminder(pacienteId, sessaoId) {
+      const pac = state.pacientes.find(p => p.id === pacienteId);
+      const ses = state.sessoes.find(s => s.id === sessaoId);
+      if (!pac || !ses) return;
+
+      const dt = new Date(ses.data_hora);
+      const dataFmt = dt.toLocaleDateString('pt-BR');
+      const horaFmt = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const portalUrl = `${window.location.origin}${window.location.pathname}?paciente=${pac.token_acesso}`;
+
+      const msg = `Olá, ${pac.nome}! Passando para lembrar da nossa sessão de psicoterapia agendada para o dia ${dataFmt} às ${horaFmt}.\n\nVocê pode confirmar sua presença, acessar o link da sessão e emitir recibos pelo seu portal exclusivo:\n${portalUrl}`;
+      const fone = (pac.telefone || '').replace(/\D/g, '');
+      const foneCompleto = fone.startsWith('55') ? fone : `55${fone}`;
+      window.open(`https://wa.me/${foneCompleto}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // ==================== ABA 2: PACIENTES ====================
+    function populatePatientSelects() {
+      const options = `<option value="">Selecione o paciente...</option>` +
+        state.pacientes.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
+      document.getElementById('ses-paciente').innerHTML = options;
+      document.getElementById('prontuario-paciente-select').innerHTML = options;
+    }
+
+    function renderPacientes() {
+      const container = document.getElementById('pacientes-list');
+      const termo = document.getElementById('search-paciente').value.toLowerCase();
+
+      const filtrados = state.pacientes.filter(p =>
+        p.nome.toLowerCase().includes(termo) || (p.cpf || '').includes(termo)
+      );
+
+      if (filtrados.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl border border-[#e3ebe6] text-center text-sm text-gray-500">Nenhum paciente cadastrado.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtrados.map(p => {
+        const portalUrl = `${window.location.origin}${window.location.pathname}?paciente=${p.token_acesso}`;
+        return `
+          <div class="bg-white p-5 rounded-2xl border border-[#e3ebe6] flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-start justify-between">
+                <div>
+                  <h4 class="font-semibold text-[#24302a] text-base">${escapeHtml(p.nome)}</h4>
+                  <p class="text-xs text-gray-500 mt-0.5">CPF: ${escapeHtml(p.cpf || 'Não informado')} • Tel: ${escapeHtml(p.telefone || '—')}</p>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-[#f4f7f5] text-[#385145] font-medium capitalize">
+                  ${p.modalidade} • ${formatBRL(p.valor_sessao)}
+                </span>
+              </div>
+
+              <div class="mt-3 p-2.5 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between gap-2">
+                <input type="text" readonly value="${portalUrl}" class="bg-transparent text-xs text-gray-600 w-full focus:outline-none" />
+                <button onclick="copyText('${portalUrl}')" class="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-xs font-medium text-[#466556] hover:bg-gray-100 whitespace-nowrap">
+                  Copiar Link
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+              <button onclick="openPatientModal('${p.id}')" class="text-[#466556] font-medium hover:underline">Editar Cadastro</button>
+              <a href="${portalUrl}" target="_blank" class="text-gray-500 hover:text-gray-800 underline">Abrir Portal do Paciente ↗</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPatientModal(pacienteId = null) {
+      document.getElementById('form-patient').reset();
+      document.getElementById('pac-id').value = '';
+      document.getElementById('modal-patient-title').textContent = 'Cadastrar Paciente';
+
+      if (pacienteId) {
+        const p = state.pacientes.find(item => item.id === pacienteId);
+        if (p) {
+          document.getElementById('modal-patient-title').textContent = 'Editar Paciente';
+          document.getElementById('pac-id').value = p.id;
+          document.getElementById('pac-nome').value = p.nome;
+          document.getElementById('pac-cpf').value = p.cpf || '';
+          document.getElementById('pac-telefone').value = p.telefone || '';
+          document.getElementById('pac-modalidade').value = p.modalidade || 'online';
+          document.getElementById('pac-valor').value = Number(p.valor_sessao || 0).toFixed(2);
+
+          const extras = p.dados_profissional_recibo || {};
+          document.getElementById('pac-resp-nome').value = extras.responsavel_nome || '';
+          document.getElementById('pac-resp-cpf').value = extras.responsavel_cpf || '';
+          document.getElementById('pac-endereco').value = extras.endereco || '';
+        }
+      }
+
+      document.getElementById('modal-patient').classList.remove('hidden');
+    }
+
+    async function savePatient(e) {
+      e.preventDefault();
+      const id = document.getElementById('pac-id').value;
+      const payload = {
+        user_id: state.user.id,
+        nome: document.getElementById('pac-nome').value.trim(),
+        cpf: document.getElementById('pac-cpf').value.trim() || null,
+        telefone: document.getElementById('pac-telefone').value.trim() || null,
+        modalidade: document.getElementById('pac-modalidade').value,
+        valor_sessao: parseFloat(document.getElementById('pac-valor').value || 0),
+        chave_pix: CONFIG_SISTEMA.CLINICA.chavePix,
+        dados_profissional_recibo: {
+          responsavel_nome: document.getElementById('pac-resp-nome').value.trim() || null,
+          responsavel_cpf: document.getElementById('pac-resp-cpf').value.trim() || null,
+          endereco: document.getElementById('pac-endereco').value.trim() || null
+        }
+      };
+
+      let error;
+      if (id) {
+        ({ error } = await supabaseClient.from('pacientes').update(payload).eq('id', id));
+      } else {
+        ({ error } = await supabaseClient.from('pacientes').insert([payload]));
+      }
+
+      if (error) {
+        alert('Erro ao salvar paciente: ' + error.message);
+        return;
+      }
+
+      closeModal('modal-patient');
+      await loadAllAdminData();
+    }
+
+    // ==================== ABA 3: PRONTUÁRIO CLÍNICO ====================
+    async function loadProntuariosPaciente() {
+      const pacienteId = document.getElementById('prontuario-paciente-select').value;
+      const workspace = document.getElementById('prontuario-workspace');
+
+      if (!pacienteId) {
+        workspace.classList.add('hidden');
+        return;
+      }
+
+      workspace.classList.remove('hidden');
+
+      // Preenche sessões do paciente para vínculo opcional
+      const sessoesPac = state.sessoes.filter(s => s.paciente_id === pacienteId);
+      document.getElementById('prontuario-sessao-select').innerHTML =
+        `<option value="">Vincular a uma sessão (opcional)...</option>` +
+        sessoesPac.map(s => {
+          const dt = new Date(s.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+          return `<option value="${s.id}">Sessão de ${dt} (${formatStatusLabel(s.status)})</option>`;
+        }).join('');
+
+      const { data, error } = await supabaseClient
+        .from('prontuarios')
+        .select('*')
+        .eq('paciente_id', pacienteId)
+        .order('criado_em', { ascending: false });
+
+      const histEl = document.getElementById('prontuario-historico');
+      if (error || !data || data.length === 0) {
+        histEl.innerHTML = `<p class="text-sm text-gray-500">Nenhuma evolução registrada para este paciente ainda.</p>`;
+        return;
+      }
+
+      histEl.innerHTML = data.map(item => {
+        const dt = new Date(item.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        return `
+          <div class="p-4 rounded-xl border border-gray-200 bg-white">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>Registrado em <strong>${dt}</strong></span>
+              <span class="text-[#466556] font-medium">Documento Sigiloso</span>
+            </div>
+            <p class="text-sm text-gray-800 whitespace-pre-line">${escapeHtml(item.anotacoes)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveProntuario() {
+      const paciente_id = document.getElementById('prontuario-paciente-select').value;
+      const sessao_id = document.getElementById('prontuario-sessao-select').value || null;
+      const anotacoes = document.getElementById('prontuario-texto').value.trim();
+
+      if (!paciente_id || !anotacoes) {
+        alert('Selecione o paciente e escreva o texto da evolução.');
+        return;
+      }
+
+      const { error } = await supabaseClient.from('prontuarios').insert([{
+        user_id: state.user.id,
+        paciente_id,
+        sessao_id,
+        anotacoes
+      }]);
+
+      if (error) {
+        alert('Erro ao salvar evolução: ' + error.message);
+        return;
+      }
+
+      document.getElementById('prontuario-texto').value = '';
+      await loadProntuariosPaciente();
+    }
+
+    // ==================== ABA 4: FINANCEIRO & RECIBOS ====================
+    function renderFinanceiro() {
+      const tbody = document.getElementById('financeiro-table-body');
+      const filter = document.getElementById('filter-fin-status').value;
+
+      const lista = state.sessoes
+        .filter(s => s.status !== 'cancelada')
+        .filter(s => filter === 'todos' || s.status_pagamento === filter)
+        .slice()
+        .reverse();
+
+      if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-gray-500">Nenhum lançamento encontrado.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista.map(s => {
+        const pac = state.pacientes.find(p => p.id === s.paciente_id) || { nome: 'Paciente' };
+        const dt = new Date(s.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        const pago = s.status_pagamento === 'pago';
+
+        return `
+          <tr class="hover:bg-gray-50">
+            <td class="py-3 px-4 whitespace-nowrap text-gray-700">${dt}</td>
+            <td class="py-3 px-4 font-medium text-[#24302a]">${escapeHtml(pac.nome)}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs px-2 py-0.5 rounded-full ${getStatusBadgeClass(s.status)}">${formatStatusLabel(s.status)}</span>
+            </td>
+            <td class="py-3 px-4 font-semibold text-gray-800">${formatBRL(s.valor_cobrado)}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs px-2.5 py-1 rounded-full font-medium ${pago ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${pago ? 'Pago' : 'Pendente'}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+              ${!pago ? `
+                <button onclick="markAsPaid('${s.id}')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700">
+                  Dar Baixa (Pago)
+                </button>
+              ` : `
+                <button onclick="openReceiptModalAdmin('${s.id}')" class="px-3 py-1 rounded-lg bg-[#e3ebe6] text-[#385145] text-xs font-medium hover:bg-[#d3e0d8]">
+                  Emitir Recibo
+                </button>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function markAsPaid(sessaoId) {
+      const { error } = await supabaseClient
+        .from('sessoes')
+        .update({ status_pagamento: 'pago', data_pagamento: new Date().toISOString() })
+        .eq('id', sessaoId);
+
+      if (error) {
+        alert('Erro ao registrar pagamento: ' + error.message);
+        return;
+      }
+      await loadAllAdminData();
+    }
+
+    function openReceiptModalAdmin(sessaoId) {
+      const ses = state.sessoes.find(s => s.id === sessaoId);
+      const pac = state.pacientes.find(p => p.id === ses.paciente_id);
+      if (!ses || !pac) return;
+
+      state.currentReceiptContext = { ses, pac };
+      refreshReceiptPreview();
+      document.getElementById('modal-receipt').classList.remove('hidden');
+    }
+
+    // ==================== PORTAL PÚBLICO DO PACIENTE ====================
+    async function initPatientPortal(token) {
+      const { data, error } = await supabaseClient.rpc('buscar_portal_paciente', { p_token: token });
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('patient-portal-view').classList.remove('hidden');
+
+      if (error || !data || !data.encontrado) {
+        document.getElementById('portal-invalid').classList.remove('hidden');
+        return;
+      }
+
+      state.portalData = data;
+      document.getElementById('portal-content').classList.remove('hidden');
+      document.getElementById('portal-patient-name').textContent = data.paciente.nome;
+      document.getElementById('portal-pix-key').textContent = data.paciente.chave_pix || CONFIG_SISTEMA.CLINICA.chavePix;
+
+      renderPortalSessions();
+    }
+
+    function renderPortalSessions() {
+      const listEl = document.getElementById('portal-sessions-list');
+      const sessoes = state.portalData.sessoes || [];
+
+      if (sessoes.length === 0) {
+        listEl.innerHTML = `<div class="bg-white p-6 rounded-2xl border border-[#e3ebe6] text-center text-sm text-gray-500">Nenhuma sessão agendada no momento.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = sessoes.map(s => {
+        const dt = new Date(s.data_hora);
+        const dataFmt = dt.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+        const horaFmt = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const pago = s.status_pagamento === 'pago';
+
+        return `
+          <div class="bg-white p-5 rounded-2xl border border-[#e3ebe6] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p class="text-xs font-medium text-[#466556] capitalize">${dataFmt}</p>
+              <h4 class="text-lg font-bold text-[#24302a]">${horaFmt} <span class="text-xs font-normal text-gray-500">(${s.duracao_minutos || 50} min • ${s.modalidade})</span></h4>
+              <div class="flex items-center gap-2 mt-2">
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${getStatusBadgeClass(s.status)}">
+                  ${formatStatusLabel(s.status)}
+                </span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${pago ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${pago ? 'Pagamento Confirmado' : `Pendente (${formatBRL(s.valor_cobrado)})`}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${s.status === 'agendada' ? `
+                <button onclick="confirmarPresencaPortal('${s.id}')"
+                  class="px-4 py-2 rounded-xl bg-sage-primary text-white text-xs font-medium shadow-sm">
+                  Confirmar Presença
+                </button>
+              ` : ''}
+
+              ${s.link_reuniao && s.status !== 'cancelada' ? `
+                <a href="${escapeHtml(s.link_reuniao)}" target="_blank"
+                  class="px-4 py-2 rounded-xl bg-[#e3ebe6] text-[#385145] text-xs font-medium">
+                  Entrar na Sessão Online
+                </a>
+              ` : ''}
+
+              ${pago ? `
+                <button onclick="openReceiptModalPortal('${s.id}')"
+                  class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-medium">
+                  Emitir Recibo
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function confirmarPresencaPortal(sessaoId) {
+      const { data, error } = await supabaseClient.rpc('confirmar_presenca_paciente', {
+        p_token: state.portalToken,
+        p_sessao_id: sessaoId
+      });
+
+      if (error || !data) {
+        alert('Não foi possível confirmar a presença agora. Tente novamente.');
+        return;
+      }
+
+      await initPatientPortal(state.portalToken);
+    }
+
+    function openReceiptModalPortal(sessaoId) {
+      const ses = state.portalData.sessoes.find(s => s.id === sessaoId);
+      const pac = state.portalData.paciente;
+      if (!ses || !pac) return;
+
+      state.currentReceiptContext = { ses, pac };
+      refreshReceiptPreview();
+      document.getElementById('modal-receipt').classList.remove('hidden');
+    }
+
+    function copyPortalPix() {
+      const key = document.getElementById('portal-pix-key').textContent;
+      copyText(key);
+    }
+
+    // ==================== GERAÇÃO DO RECIBO A4 ====================
+    function refreshReceiptPreview() {
+      if (!state.currentReceiptContext) return;
+      const { ses, pac } = state.currentReceiptContext;
+      const c = CONFIG_SISTEMA.CLINICA;
+
+      const forma = document.getElementById('rec-forma-pagamento').value;
+      const cidOpcional = document.getElementById('rec-cid-opcional').value.trim();
+
+      const valor = Number(ses.valor_cobrado || 0);
+      const valorFmt = formatBRL(valor);
+      const valorExtenso = numeroParaReaisExtenso(valor);
+
+      const extras = pac.dados_profissional_recibo || {};
+      const pagadorNome = extras.responsavel_nome || pac.nome;
+      const pagadorCpf = extras.responsavel_cpf || pac.cpf || 'não informado';
+      const beneficiarioTexto = extras.responsavel_nome
+        ? `referente ao atendimento psicológico prestado a <strong>${escapeHtml(pac.nome)}</strong> (CPF: ${escapeHtml(pac.cpf || 'não informado')})`
+        : `referente à sessão de psicoterapia individual`;
+
+      const dtSessao = new Date(ses.data_hora).toLocaleDateString('pt-BR');
+      const dtPag = ses.data_pagamento ? new Date(ses.data_pagamento) : new Date();
+      const numRecibo = `REC-${dtPag.getFullYear()}-${ses.id.slice(0, 6).toUpperCase()}`;
+
+      document.getElementById('rec-clinica-nome').textContent = c.nome;
+      document.getElementById('rec-prof-nome').textContent = c.profissional;
+      document.getElementById('rec-prof-doc').textContent = `${c.crp} • CPF/CNPJ: ${c.cpfCnpj}`;
+      document.getElementById('rec-clinica-end').textContent = `${c.endereco} • ${c.cidadeUf}`;
+      document.getElementById('rec-numero').textContent = `Nº ${numRecibo}`;
+      document.getElementById('rec-valor-destaque').textContent = valorFmt;
+
+      document.getElementById('rec-corpo-texto').innerHTML = `
+        Recebi de <strong>${escapeHtml(pagadorNome)}</strong>, inscrito(a) no CPF sob o nº <strong>${escapeHtml(pagadorCpf)}</strong>,
+        a importância de <strong>${valorFmt} (${valorExtenso})</strong>, ${beneficiarioTexto},
+        realizada na data de <strong>${dtSessao}</strong> (${ses.duracao_minutos || 50} minutos, modalidade ${ses.modalidade}).
+      `;
+
+      document.getElementById('rec-detalhes-sessao').innerHTML = `
+        <strong>Forma de pagamento:</strong> ${escapeHtml(forma)} •
+        <strong>Data de quitação:</strong> ${dtPag.toLocaleDateString('pt-BR')}
+        ${extras.endereco ? `<br><strong>Endereço do pagador:</strong> ${escapeHtml(extras.endereco)}` : ''}
+        ${cidOpcional ? `<br><strong>Código / Procedimento:</strong> ${escapeHtml(cidOpcional)}` : ''}
+      `;
+
+      const dataExtenso = dtPag.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+      document.getElementById('rec-local-data').textContent = `${c.cidadeUf}, ${dataExtenso}.`;
+      document.getElementById('rec-assinatura-nome').textContent = c.profissional;
+      document.getElementById('rec-assinatura-crp').textContent = `Psicóloga • ${c.crp}`;
+    }
+
+    // ==================== UTILITÁRIOS ====================
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function formatBRL(val) {
+      return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatStatusLabel(st) {
+      const map = {
+        agendada: 'Agendada',
+        confirmada: 'Confirmada',
+        realizada: 'Realizada',
+        falta_justificada: 'Falta Justificada',
+        falta_cobrada: 'Falta Cobrada',
+        cancelada: 'Cancelada'
+      };
+      return map[st] || st;
+    }
+
+    function getStatusBadgeClass(st) {
+      const map = {
+        agendada: 'bg-blue-50 text-blue-700',
+        confirmada: 'bg-emerald-100 text-emerald-800',
+        realizada: 'bg-[#e3ebe6] text-[#385145]',
+        falta_justificada: 'bg-gray-100 text-gray-700',
+        falta_cobrada: 'bg-amber-100 text-amber-800',
+        cancelada: 'bg-red-50 text-red-700'
+      };
+      return map[st] || 'bg-gray-100 text-gray-700';
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Copiado para a área de transferência!');
+      });
+    }
+
+    // Conversor simples de valor numérico para reais por extenso
+    function numeroParaReaisExtenso(valor) {
+      const unidades = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
+      const dezA19 = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+      const dezenas = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+      const centenas = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+
+      function converterAte999(n) {
+        if (n === 0) return '';
+        if (n === 100) return 'cem';
+        let partes = [];
+        const c = Math.floor(n / 100);
+        const resto = n % 100;
+        if (c > 0) partes.push(centenas[c]);
+        if (resto >= 10 && resto <= 19) {
+          partes.push(dezA19[resto - 10]);
+        } else {
+          const d = Math.floor(resto / 10);
+          const u = resto % 10;
+          if (d > 0) partes.push(dezenas[d]);
+          if (u > 0) partes.push(unidades[u]);
+        }
+        return partes.join(' e ');
+      }
+
+      const inteiro = Math.floor(valor);
+      const centavos = Math.round((valor - inteiro) * 100);
+      let resultado = [];
+
+      if (inteiro > 0) {
+        const milhares = Math.floor(inteiro / 1000);
+        const restoMil = inteiro % 1000;
+        let textoInteiro = '';
+        if (milhares > 0) {
+          textoInteiro += (milhares === 1 ? 'mil' : converterAte999(milhares) + ' mil');
+          if (restoMil > 0) textoInteiro += (restoMil < 100 || restoMil % 100 === 0 ? ' e ' : ' ') + converterAte999(restoMil);
+        } else {
+          textoInteiro = converterAte999(restoMil);
+        }
+        resultado.push(`${textoInteiro} ${inteiro === 1 ? 'real' : 'reais'}`);
+      }
+
+      if (centavos > 0) {
+        resultado.push(`${converterAte999(centavos)} ${centavos === 1 ? 'centavo' : 'centavos'}`);
+      }
+
+      return resultado.length > 0 ? resultado.join(' e ') : 'zero reais';
+    }
+  </script>
+</body>
+</html>
