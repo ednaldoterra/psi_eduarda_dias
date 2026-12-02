@@ -799,6 +799,16 @@
         showAdminView();
         await loadAllAdminData();
       } else {
+        const emailInput = document.getElementById('login-email');
+        const passInput = document.getElementById('login-password');
+        if (emailInput) {
+          emailInput.value = '';
+          emailInput.setAttribute('readonly', 'readonly');
+        }
+        if (passInput) {
+          passInput.value = '';
+          passInput.setAttribute('readonly', 'readonly');
+        }
         document.getElementById('login-view').classList.remove('hidden');
       }
     }
