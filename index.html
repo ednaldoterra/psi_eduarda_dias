@@ -797,8 +797,8 @@
         <div class="panel-header">
           <h2 id="titulo-form-prontuario">Evolução Clínica e Prontuário (Acesso Restrito à Psicóloga)</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="btn-bloquear-prontuario" class="btn btn-outline btn-sm hidden" onclick="bloquearSigiloSessao()">
-              Bloquear Sigilo
+            <button type="button" id="btn-bloquear-prontuario" class="btn btn-outline btn-sm hidden" onclick="bloquearSigilo('prontuario')">
+              Bloquear Prontuário
             </button>
             <button type="button" id="btn-cancelar-edicao-evo" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoEvolucao()">
               Cancelar Edição
@@ -835,8 +835,8 @@
       <section id="sec-documentos" class="panel-box hidden">
         <div class="panel-header">
           <h2>Emissão de Declarações, Laudos e Assinatura Profissional</h2>
-          <button type="button" id="btn-bloquear-laudo" class="btn btn-outline btn-sm hidden" onclick="bloquearSigiloSessao()">
-            Bloquear Sigilo
+          <button type="button" id="btn-bloquear-laudo" class="btn btn-outline btn-sm hidden" onclick="bloquearSigilo('laudo')">
+            Bloquear Laudo
           </button>
         </div>
 
@@ -1012,7 +1012,8 @@
       pacientePortalAtual: null,
       sessoesPortalAtual: [],
       sessaoAlvoId: null,
-      sigiloDesbloqueado: false,
+      prontuarioDesbloqueado: false,
+      laudoDesbloqueado: false,
       modoTrocaPin: false
     };
 
@@ -1150,7 +1151,11 @@
 
       const hash = await gerarHashPin(p1);
       salvarHashPinNoNavegador(hash);
-      estado.sigiloDesbloqueado = true;
+      if (contexto === "laudo") {
+        estado.laudoDesbloqueado = true;
+      } else {
+        estado.prontuarioDesbloqueado = true;
+      }
       estado.modoTrocaPin = false;
       atualizarEstadoSigilo(contexto, "");
     }
@@ -1169,7 +1174,11 @@
         return;
       }
 
-      estado.sigiloDesbloqueado = true;
+      if (contexto === "laudo") {
+        estado.laudoDesbloqueado = true;
+      } else {
+        estado.prontuarioDesbloqueado = true;
+      }
       estado.modoTrocaPin = false;
       atualizarEstadoSigilo(contexto, "");
     }
@@ -1187,16 +1196,23 @@
     function resetarPinNavegador(contexto) {
       if (!confirm("Deseja remover o PIN salvo neste navegador para criar um novo?")) return;
       limparHashPinNoNavegador();
-      estado.sigiloDesbloqueado = false;
+      estado.prontuarioDesbloqueado = false;
+      estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
-    function bloquearSigiloSessao() {
-      estado.sigiloDesbloqueado = false;
+    function bloquearSigilo(contexto = null) {
+      if (contexto === "prontuario") {
+        estado.prontuarioDesbloqueado = false;
+      } else if (contexto === "laudo") {
+        estado.laudoDesbloqueado = false;
+      } else {
+        estado.prontuarioDesbloqueado = false;
+        estado.laudoDesbloqueado = false;
+      }
       estado.modoTrocaPin = false;
-      atualizarEstadoSigilo("prontuario", "");
-      atualizarEstadoSigilo("laudo", "");
+      atualizarEstadoSigilo(contexto, "");
     }
 
     function atualizarEstadoSigilo(contexto = null, erroMsg = "") {
@@ -1204,7 +1220,7 @@
       const prontConteudo = document.getElementById("prontuario-conteudo-liberado");
       const btnBloqPront = document.getElementById("btn-bloquear-prontuario");
 
-      if (estado.sigiloDesbloqueado) {
+      if (estado.prontuarioDesbloqueado) {
         prontBox.classList.add("hidden");
         prontBox.innerHTML = "";
         prontConteudo.classList.remove("hidden");
@@ -1222,7 +1238,7 @@
       const docEditor = document.getElementById("doc-editor-box");
       const btnBloqLaudo = document.getElementById("btn-bloquear-laudo");
 
-      if (tipoDoc === "laudo" && !estado.sigiloDesbloqueado) {
+      if (tipoDoc === "laudo" && !estado.laudoDesbloqueado) {
         docEditor.classList.add("hidden");
         btnBloqLaudo.classList.add("hidden");
         laudoBox.classList.remove("hidden");
@@ -1231,7 +1247,7 @@
         laudoBox.classList.add("hidden");
         laudoBox.innerHTML = "";
         docEditor.classList.remove("hidden");
-        if (estado.sigiloDesbloqueado) {
+        if (tipoDoc === "laudo" && estado.laudoDesbloqueado) {
           btnBloqLaudo.classList.remove("hidden");
         } else {
           btnBloqLaudo.classList.add("hidden");
@@ -1240,6 +1256,10 @@
     }
 
     function aoMudarTipoDocumento() {
+      const tipoAtual = document.getElementById("doc-tipo").value;
+      if (tipoAtual !== "laudo") {
+        estado.laudoDesbloqueado = false;
+      }
       preencherModeloDocumento();
       atualizarEstadoSigilo();
     }
@@ -1411,7 +1431,8 @@
         return;
       }
 
-      estado.sigiloDesbloqueado = false;
+      estado.prontuarioDesbloqueado = false;
+      estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
       document.getElementById("view-login").classList.add("hidden");
       document.getElementById("view-admin").classList.remove("hidden");
@@ -1621,7 +1642,8 @@
     }
 
     async function sairSistema() {
-      estado.sigiloDesbloqueado = false;
+      estado.prontuarioDesbloqueado = false;
+      estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
       await sb.auth.signOut();
       const urlLimpa = window.location.origin + window.location.pathname;
@@ -1629,6 +1651,10 @@
     }
 
     function abrirSecao(id, btn) {
+      if (id !== "sec-prontuario") estado.prontuarioDesbloqueado = false;
+      if (id !== "sec-documentos") estado.laudoDesbloqueado = false;
+      estado.modoTrocaPin = false;
+
       document.querySelectorAll("main > section").forEach(sec => sec.classList.add("hidden"));
       document.getElementById(id).classList.remove("hidden");
       document.querySelectorAll(".nav-pill").forEach(p => p.classList.remove("active"));
@@ -1967,7 +1993,7 @@
     // PRONTUÁRIO SIGILOSO
     // =========================================================================
     function iniciarEdicaoEvolucao(id) {
-      if (!estado.sigiloDesbloqueado) {
+      if (!estado.prontuarioDesbloqueado) {
         atualizarEstadoSigilo("prontuario", "Desbloqueie o PIN para editar evoluções.");
         return;
       }
@@ -1998,7 +2024,7 @@
 
     async function salvarEvolucao(e) {
       e.preventDefault();
-      if (!estado.sigiloDesbloqueado) {
+      if (!estado.prontuarioDesbloqueado) {
         atualizarEstadoSigilo("prontuario", "Desbloqueie o PIN antes de salvar.");
         return;
       }
@@ -2034,7 +2060,7 @@
 
     function renderizarEvolucoes() {
       const box = document.getElementById("lista-evolucoes");
-      if (!estado.sigiloDesbloqueado) {
+      if (!estado.prontuarioDesbloqueado) {
         box.innerHTML = "";
         return;
       }
@@ -2188,7 +2214,7 @@
 
     function imprimirDocumentoClinico() {
       const tipo = document.getElementById("doc-tipo").value;
-      if (tipo === "laudo" && !estado.sigiloDesbloqueado) {
+      if (tipo === "laudo" && !estado.laudoDesbloqueado) {
         atualizarEstadoSigilo("laudo", "Desbloqueie o PIN para imprimir o Laudo / Parecer Psicológico.");
         return;
       }
