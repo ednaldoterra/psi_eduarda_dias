@@ -60,14 +60,19 @@
 
     .login-logo-box {
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      background: #FFFFFF;
+      padding: 8px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
     }
 
     .login-logo-box img {
-      max-width: 210px;
+      max-width: 215px;
       height: auto;
-      border-radius: 12px;
-      background: #FFFFFF;
+      border-radius: 10px;
+      display: block;
+      margin: 0 auto;
     }
 
     .login-subtitle {
@@ -208,9 +213,12 @@
     }
 
     .topbar-brand img {
-      height: 52px;
+      height: 56px;
       width: auto;
       border-radius: 8px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      padding: 2px;
     }
 
     .topbar-title h1 {
@@ -425,7 +433,7 @@
   <div id="view-login" class="login-wrapper">
     <div class="login-card">
       <div class="login-logo-box">
-        <img id="login-logo" src="Logo-Duda.jpeg" alt="Eduarda Dias Corrêa - Psicóloga" />
+        <img id="login-logo" src="duda-logo.jpeg" alt="Eduarda Dias Corrêa - Psicóloga" />
       </div>
       <div class="login-subtitle" id="login-crp-label">CRP 08/43982 • Londrina - PR</div>
 
@@ -472,7 +480,7 @@
   <div id="view-admin" class="hidden">
     <header class="topbar">
       <div class="topbar-brand">
-        <img src="Logo-Duda.jpeg" alt="Logo" />
+        <img src="duda-logo.jpeg" alt="Logo" />
         <div class="topbar-title">
           <h1 id="top-nome-prof">Eduarda Dias Corrêa</h1>
           <span id="top-esp-crp">Psicóloga da Infância e da Adolescência • CRP 08/43982</span>
@@ -708,7 +716,7 @@
   <div id="view-paciente" class="hidden">
     <header class="topbar">
       <div class="topbar-brand">
-        <img src="Logo-Duda.jpeg" alt="Logo" />
+        <img src="duda-logo.jpeg" alt="Logo" />
         <div class="topbar-title">
           <h1>Portal do Paciente</h1>
           <span id="pac-portal-nome">Bem-vindo(a)</span>
@@ -749,8 +757,8 @@
     // CONFIGURAÇÃO OFICIAL DO CONSULTÓRIO
     // =========================================================================
     const CONFIG_SISTEMA = {
-      SUPABASE_URL: "SUA_URL_DO_SUPABASE_AQUI",
-      SUPABASE_KEY: "SUA_CHAVE_ANON_AQUI",
+      SUPABASE_URL: "https://qryreqpaxwylgblogxbk.supabase.co",
+      SUPABASE_KEY: "sb_publishable_i8jY70ZGZNe1LtQCBs479g_FaNj6BvE",
 
       CLINICA: {
         nomeClinica: "Consultório de Psicologia Eduarda Dias Corrêa",
@@ -764,7 +772,7 @@
         pixTipo: "CNPJ",
         pixChave: "64.898.286/0001-57",
         pixFavorecido: "Eduarda Dias Corrêa",
-        logoUrl: "Logo-Duda.jpeg"
+        logoUrl: "duda-logo.jpeg"
       }
     };
 
@@ -1136,7 +1144,7 @@
       const c = CONFIG_SISTEMA.CLINICA;
       return `
         <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #C25372; padding-bottom:14px; margin-bottom:24px;">
-          <img src="${c.logoUrl}" style="height:85px; width:auto;" />
+          <img src="${c.logoUrl}" style="height:88px; width:auto; border-radius:8px;" />
           <div style="text-align:right;">
             <h2 style="color:#C25372; margin:0; font-size:1.25rem;">${c.nomeProfissional}</h2>
             <p style="color:#4E88A3; margin:2px 0; font-weight:600;">${c.especialidade} • ${c.crp}</p>
