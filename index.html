@@ -4,6 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eduarda Dias Corrêa | Psicologia da Infância e Adolescência</title>
+
+  <!-- ÍCONE NA ABA DO NAVEGADOR E DISPOSITIVOS MÓVEIS -->
+  <link rel="icon" type="image/jpeg" href="duda-logo.jpeg" />
+  <link rel="apple-touch-icon" href="duda-logo.jpeg" />
+
+  <!-- OPEN GRAPH / PRÉVIA EM WHATSAPP E REDES SOCIAIS -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Eduarda Dias Corrêa | Psicologia da Infância e Adolescência" />
+  <meta property="og:description" content="Consultório de Psicologia — CRP 08/43982 • Londrina - PR." />
+  <meta property="og:image" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
+  <meta property="og:image:secure_url" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -156,6 +170,7 @@
       font-weight: 600;
       font-size: 0.92rem;
       cursor: pointer;
+      text-decoration: none;
       transition: 0.2s;
     }
 
@@ -196,6 +211,16 @@
 
     .btn-secondary:hover {
       opacity: 0.92;
+    }
+
+    .btn-whatsapp {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid #C6F6D5;
+    }
+
+    .btn-whatsapp:hover {
+      background: #D4EDDA;
     }
 
     .btn-outline {
@@ -391,15 +416,22 @@
     .hidden { display: none !important; }
 
     .alert-box {
-      padding: 12px 14px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      margin-bottom: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+      line-height: 1.5;
     }
 
     .alert-error { background: var(--danger-bg); color: var(--danger); }
     .alert-success { background: var(--success-bg); color: var(--success); }
     .alert-info { background: var(--secondary-light); color: var(--secondary); }
+    .alert-lembrete {
+      background: var(--primary-light);
+      color: var(--text-main);
+      border-left: 5px solid var(--primary);
+      box-shadow: 0 4px 12px rgba(194, 83, 114, 0.08);
+    }
 
     /* ASSINATURA DIGITAL */
     .sig-tabs {
@@ -695,7 +727,7 @@
                 <th>Paciente</th>
                 <th>Valor</th>
                 <th>Pagamento</th>
-                <th>Ações & Recibo A4</th>
+                <th>Ações, Notificação & Recibo</th>
               </tr>
             </thead>
             <tbody id="tabela-sessoes"></tbody>
@@ -800,6 +832,10 @@
     </header>
 
     <main class="container">
+      <!-- LEMBRETE DE PRÓXIMA SESSÃO -->
+      <div class="alert-box alert-lembrete hidden" id="pac-lembrete-sessao"></div>
+
+      <!-- DADOS PIX -->
       <div class="alert-box alert-info" id="pac-pix-info"></div>
 
       <div class="panel-box">
@@ -1017,6 +1053,37 @@
       await carregarTudo();
     }
 
+    function atualizarLembretePortalPaciente(paciente, sessoesPac) {
+      const box = document.getElementById("pac-lembrete-sessao");
+      const agora = new Date();
+      const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+
+      const proximas = (sessoesPac || [])
+        .filter(s => s.data_hora && new Date(s.data_hora) >= inicioHoje)
+        .sort((a, b) => new Date(a.data_hora) - new Date(b.data_hora));
+
+      if (proximas.length === 0) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+
+      const prox = proximas[0];
+      const dataObj = new Date(prox.data_hora);
+      const ehHoje = dataObj.toDateString() === agora.toDateString();
+      const c = CONFIG_SISTEMA.CLINICA;
+
+      box.innerHTML = `
+        <strong style="color:var(--primary); font-size:0.98rem;">
+          📅 ${ehHoje ? "Lembrete: sua sessão é hoje!" : "Próxima Sessão Agendada"}
+        </strong><br/>
+        Atendimento de <strong>${paciente.nome}</strong> marcado para <strong>${formatarDataHora(prox.data_hora)}</strong>
+        com <strong>${c.nomeProfissional}</strong> (${c.crp}).<br/>
+        <span style="font-size:0.85rem; color:var(--text-muted);">Local: ${c.endereco} • ${c.cidadeEstado}</span>
+      `;
+      box.classList.remove("hidden");
+    }
+
     async function fazerLoginPaciente(e) {
       e.preventDefault();
       const cpfDigitado = apenasDigitos(document.getElementById("pac-cpf").value);
@@ -1058,6 +1125,8 @@
         .select("*")
         .eq("paciente_id", paciente.id)
         .order("data_hora", { ascending: false });
+
+      atualizarLembretePortalPaciente(paciente, sessoesPac || []);
 
       const tbody = document.getElementById("tabela-portal-sessoes");
       tbody.innerHTML = (sessoesPac || []).map(s => {
@@ -1282,7 +1351,7 @@
     }
 
     // =========================================================================
-    // AGENDA & FINANCEIRO
+    // AGENDA, NOTIFICAÇÃO WHATSAPP & FINANCEIRO
     // =========================================================================
     function formatarParaInputDatetimeLocal(iso) {
       if (!iso) return "";
@@ -1352,11 +1421,30 @@
       await carregarTudo();
     }
 
+    function gerarLinkNotificacaoWhatsApp(paciente, sessao) {
+      let tel = apenasDigitos(paciente.whatsapp);
+      if (!tel) return null;
+      if (tel.length <= 11 && !tel.startsWith("55")) {
+        tel = "55" + tel;
+      }
+
+      const c = CONFIG_SISTEMA.CLINICA;
+      const dataHoraFmt = formatarDataHora(sessao.data_hora);
+      const texto =
+        `Olá, ${paciente.responsavel || paciente.nome}! Passando para lembrar do atendimento psicológico de ${paciente.nome} ` +
+        `agendado para ${dataHoraFmt}, com ${c.nomeProfissional} (${c.crp}). ` +
+        `Local: ${c.endereco} - ${c.cidadeEstado}. Qualquer dúvida, estamos à disposição!`;
+
+      return `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
+    }
+
     function renderizarSessoes() {
       const tbody = document.getElementById("tabela-sessoes");
       tbody.innerHTML = estado.sessoes.map(s => {
-        const pac = estado.pacientes.find(p => String(p.id) === String(s.paciente_id)) || { nome: "Paciente", responsavel: "", cpf: "" };
+        const pac = estado.pacientes.find(p => String(p.id) === String(s.paciente_id)) || { nome: "Paciente", responsavel: "", cpf: "", whatsapp: "" };
         const pago = statusEhPago(s.status_pagamento);
+        const linkWhats = gerarLinkNotificacaoWhatsApp(pac, s);
+
         return `
           <tr>
             <td>${formatarDataHora(s.data_hora)}</td>
@@ -1365,6 +1453,9 @@
             <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"} (${s.forma_pagamento || "Pix"})</span></td>
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-outline btn-sm" onclick="iniciarEdicaoSessao('${s.id}')">Editar</button>
+              ${linkWhats
+                ? `<a class="btn btn-whatsapp btn-sm" href="${linkWhats}" target="_blank" rel="noopener noreferrer">Notificar</a>`
+                : `<button type="button" class="btn btn-outline btn-sm" disabled title="Cadastre o WhatsApp do responsável para notificar">Sem WhatsApp</button>`}
               ${!pago
                 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="marcarComoPago('${s.id}')">Dar Baixa</button>`
                 : ""}
