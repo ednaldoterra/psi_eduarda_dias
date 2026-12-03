@@ -165,6 +165,21 @@
       border-radius: 8px;
     }
 
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 4px;
+      text-decoration: underline;
+    }
+
+    .btn-link:hover {
+      color: var(--primary);
+    }
+
     .btn-primary {
       background: var(--primary);
       color: #FFFFFF;
@@ -464,18 +479,21 @@
                style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
 
         <div class="form-group">
-          <label for="psi-email">E-mail de Acesso</label>
+          <label for="psi-email">E-mail Cadastrado</label>
           <input type="email" id="psi-email" name="acesso_prof_campo_1" class="form-control"
-                 placeholder="Digite seu e-mail" autocomplete="off" readonly
+                 placeholder="seu@email.com" autocomplete="off" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <div class="form-group">
           <label for="psi-senha">Senha</label>
           <input type="password" id="psi-senha" name="acesso_prof_campo_2" class="form-control"
-                 placeholder="Digite sua senha" autocomplete="new-password" readonly
+                 placeholder="••••••••" autocomplete="new-password" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <button type="submit" class="btn btn-primary btn-full">Entrar no Consultório</button>
+        <div style="text-align:center; margin-top:10px;">
+          <button type="button" class="btn-link" onclick="recuperarSenhaConsultorio()">Esqueci minha senha</button>
+        </div>
       </form>
 
       <!-- FORMULÁRIO PORTAL DO PACIENTE -->
@@ -486,15 +504,15 @@
                style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
 
         <div class="form-group">
-          <label for="pac-cpf">CPF do Paciente ou Responsável</label>
+          <label for="pac-cpf">CPF</label>
           <input type="text" id="pac-cpf" name="doc_ident_campo_1" class="form-control"
                  placeholder="000.000.000-00" autocomplete="off" inputmode="numeric" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <div class="form-group">
-          <label for="pac-codigo">Código de Acesso (4 últimos números do CPF)</label>
+          <label for="pac-codigo">Código de Acesso</label>
           <input type="password" id="pac-codigo" name="chave_acesso_campo_2" class="form-control"
-                 placeholder="Ex: 4 últimos dígitos do CPF" autocomplete="new-password" readonly
+                 placeholder="••••" autocomplete="new-password" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <button type="submit" class="btn btn-secondary btn-full">Acessar Meus Documentos e Agenda</button>
@@ -850,10 +868,38 @@
       limparCamposLogin();
     }
 
-    function mostrarErroLogin(msg) {
+    function mostrarAvisoLogin(msg, tipo = "error") {
       const el = document.getElementById("login-feedback");
       el.textContent = msg;
-      el.classList.remove("hidden");
+      el.classList.remove("alert-error", "alert-success", "alert-info", "hidden");
+      el.classList.add(tipo === "success" ? "alert-success" : tipo === "info" ? "alert-info" : "alert-error");
+    }
+
+    function mostrarErroLogin(msg) {
+      mostrarAvisoLogin(msg, "error");
+    }
+
+    async function recuperarSenhaConsultorio() {
+      const emailInput = document.getElementById("psi-email");
+      emailInput.removeAttribute("readonly");
+      const email = emailInput.value.trim();
+
+      if (!email) {
+        mostrarErroLogin("Digite o e-mail cadastrado no campo acima e clique em 'Esqueci minha senha'.");
+        emailInput.focus();
+        return;
+      }
+
+      const { error } = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.href
+      });
+
+      if (error) {
+        mostrarErroLogin("Não foi possível enviar o link de recuperação. Verifique o e-mail e tente novamente.");
+        return;
+      }
+
+      mostrarAvisoLogin(`Link de recuperação enviado para ${email}. Verifique a caixa de entrada e o spam.`, "success");
     }
 
     async function fazerLoginConsultorio(e) {
