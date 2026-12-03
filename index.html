@@ -589,7 +589,10 @@
       <!-- SEÇÃO 1: PACIENTES -->
       <section id="sec-pacientes" class="panel-box">
         <div class="panel-header">
-          <h2>Cadastro de Pacientes e Responsáveis</h2>
+          <h2 id="titulo-form-paciente">Cadastro de Pacientes e Responsáveis</h2>
+          <button type="button" id="btn-cancelar-edicao-pac" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoPaciente()">
+            Cancelar Edição
+          </button>
         </div>
 
         <form id="form-cad-paciente" onsubmit="salvarPaciente(event)" class="grid-3" style="margin-bottom:20px;">
@@ -619,8 +622,8 @@
             <input type="text" id="cad-pac-codigo" class="form-control" placeholder="Gerado automaticamente"
                    oninput="marcarCodigoEditadoManualmente()" required />
           </div>
-          <div style="grid-column: 1 / -1;">
-            <button type="submit" class="btn btn-primary">Salvar Paciente</button>
+          <div style="grid-column: 1 / -1; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" id="btn-salvar-paciente" class="btn btn-primary">Salvar Paciente</button>
           </div>
         </form>
 
@@ -644,10 +647,13 @@
       <!-- SEÇÃO 2: AGENDA & FINANCEIRO -->
       <section id="sec-agenda" class="panel-box hidden">
         <div class="panel-header">
-          <h2>Agendamento de Sessões e Controle Financeiro</h2>
+          <h2 id="titulo-form-sessao">Agendamento de Sessões e Controle Financeiro</h2>
+          <button type="button" id="btn-cancelar-edicao-ses" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoSessao()">
+            Cancelar Edição
+          </button>
         </div>
 
-        <form onsubmit="salvarSessao(event)" class="grid-3" style="margin-bottom:20px;">
+        <form id="form-cad-sessao" onsubmit="salvarSessao(event)" class="grid-3" style="margin-bottom:20px;">
           <div class="form-group">
             <label>Paciente</label>
             <select id="ag-paciente" class="form-control" required></select>
@@ -677,7 +683,7 @@
             </select>
           </div>
           <div class="form-group" style="display:flex; align-items:flex-end;">
-            <button type="submit" class="btn btn-primary btn-full">Registrar Sessão</button>
+            <button type="submit" id="btn-salvar-sessao" class="btn btn-primary btn-full">Registrar Sessão</button>
           </div>
         </form>
 
@@ -700,10 +706,13 @@
       <!-- SEÇÃO 3: PRONTUÁRIO SIGILOSO -->
       <section id="sec-prontuario" class="panel-box hidden">
         <div class="panel-header">
-          <h2>Evolução Clínica e Prontuário (Acesso Restrito à Psicóloga)</h2>
+          <h2 id="titulo-form-prontuario">Evolução Clínica e Prontuário (Acesso Restrito à Psicóloga)</h2>
+          <button type="button" id="btn-cancelar-edicao-evo" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoEvolucao()">
+            Cancelar Edição
+          </button>
         </div>
 
-        <form onsubmit="salvarEvolucao(event)" style="margin-bottom:20px;">
+        <form id="form-cad-evolucao" onsubmit="salvarEvolucao(event)" style="margin-bottom:20px;">
           <div class="grid-2">
             <div class="form-group">
               <label>Paciente</label>
@@ -718,7 +727,7 @@
             <label>Registro de Evolução / Observações Clínicas (CFP)</label>
             <textarea id="pront-texto" rows="4" class="form-control" placeholder="Descreva a evolução da sessão..." required></textarea>
           </div>
-          <button type="submit" class="btn btn-primary">Salvar Evolução no Prontuário</button>
+          <button type="submit" id="btn-salvar-evolucao" class="btn btn-primary">Salvar Evolução no Prontuário</button>
         </form>
 
         <div id="lista-evolucoes"></div>
@@ -851,11 +860,18 @@
       assinaturaModo: "arquivo_padrao",
       assinaturaImgData: "",
       codigoEditadoManualmente: false,
+      editandoPacienteId: null,
+      editandoSessaoId: null,
+      editandoEvolucaoId: null,
       recuperandoSenha: false
     };
 
     function statusEhPago(status) {
       return String(status || "").trim().toLowerCase() === "pago";
+    }
+
+    function normalizarStatusPagamento(valor) {
+      return statusEhPago(valor) ? "Pago" : "Pendente";
     }
 
     // Detecta quando o usuário retorna pelo link de redefinição de senha do Supabase
@@ -1054,12 +1070,18 @@
       document.getElementById(id).classList.remove("hidden");
       document.querySelectorAll(".nav-pill").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
-      if (id === "sec-documentos") {
+      if (id === "sec-prontuario") {
+        renderizarEvolucoes();
+      } else if (id === "sec-documentos") {
         atualizarPreviewAssinatura();
       }
     }
 
     async function carregarTudo() {
+      const selectedPac = document.getElementById("ag-paciente").value;
+      const selectedPront = document.getElementById("pront-paciente").value;
+      const selectedDoc = document.getElementById("doc-paciente").value;
+
       const [resPac, resSes, resEvo] = await Promise.all([
         sb.from("pacientes").select("*").order("nome"),
         sb.from("sessoes").select("*").order("data_hora", { ascending: false }),
@@ -1073,7 +1095,7 @@
       atualizarEstatisticas();
       renderizarPacientes();
       renderizarSessoes();
-      preencherSelectsPacientes();
+      preencherSelectsPacientes({ ag: selectedPac, pront: selectedPront, doc: selectedDoc });
       renderizarEvolucoes();
       preencherModeloDocumento();
     }
@@ -1094,6 +1116,9 @@
       document.getElementById("stat-pendente").textContent = `R$ ${pendente.toFixed(2).replace(".", ",")}`;
     }
 
+    // =========================================================================
+    // PACIENTES & RESPONSÁVEIS
+    // =========================================================================
     function sugerirCodigoPorCpf() {
       if (estado.codigoEditadoManualmente) return;
       const cpfInput = document.getElementById("cad-pac-cpf");
@@ -1107,6 +1132,36 @@
       estado.codigoEditadoManualmente = codInput.value.trim().length > 0;
     }
 
+    function iniciarEdicaoPaciente(id) {
+      const pac = estado.pacientes.find(p => String(p.id) === String(id));
+      if (!pac) return;
+
+      estado.editandoPacienteId = pac.id;
+      estado.codigoEditadoManualmente = true;
+
+      document.getElementById("cad-pac-nome").value = pac.nome || "";
+      document.getElementById("cad-pac-nasc").value = pac.data_nascimento ? String(pac.data_nascimento).slice(0, 10) : "";
+      document.getElementById("cad-pac-resp").value = pac.responsavel || "";
+      document.getElementById("cad-pac-cpf").value = pac.cpf || "";
+      document.getElementById("cad-pac-whats").value = pac.whatsapp || "";
+      document.getElementById("cad-pac-codigo").value = pac.codigo_acesso || "";
+
+      document.getElementById("titulo-form-paciente").textContent = `Editando Paciente: ${pac.nome}`;
+      document.getElementById("btn-salvar-paciente").textContent = "Atualizar Paciente";
+      document.getElementById("btn-cancelar-edicao-pac").classList.remove("hidden");
+      document.getElementById("cad-pac-nome").focus();
+      document.getElementById("sec-pacientes").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function cancelarEdicaoPaciente() {
+      estado.editandoPacienteId = null;
+      estado.codigoEditadoManualmente = false;
+      document.getElementById("form-cad-paciente").reset();
+      document.getElementById("titulo-form-paciente").textContent = "Cadastro de Pacientes e Responsáveis";
+      document.getElementById("btn-salvar-paciente").textContent = "Salvar Paciente";
+      document.getElementById("btn-cancelar-edicao-pac").classList.add("hidden");
+    }
+
     async function salvarPaciente(e) {
       e.preventDefault();
       const cpfValor = document.getElementById("cad-pac-cpf").value.trim();
@@ -1117,7 +1172,7 @@
         codigoValor = apenasNumeros.slice(-4);
       }
 
-      const novo = {
+      const dadosPaciente = {
         nome: document.getElementById("cad-pac-nome").value.trim(),
         data_nascimento: document.getElementById("cad-pac-nasc").value || null,
         responsavel: document.getElementById("cad-pac-resp").value.trim(),
@@ -1126,7 +1181,22 @@
         codigo_acesso: codigoValor
       };
 
-      const { error } = await sb.from("pacientes").insert([novo]);
+      if (estado.editandoPacienteId) {
+        const { error } = await sb
+          .from("pacientes")
+          .update(dadosPaciente)
+          .eq("id", estado.editandoPacienteId);
+
+        if (error) {
+          alert("Erro ao atualizar paciente: " + error.message);
+          return;
+        }
+        cancelarEdicaoPaciente();
+        await carregarTudo();
+        return;
+      }
+
+      const { error } = await sb.from("pacientes").insert([dadosPaciente]);
       if (error) {
         alert("Erro ao salvar paciente: " + error.message);
         return;
@@ -1155,8 +1225,9 @@
               <span class="badge badge-info">${cod}</span>
               ${p.codigo_acesso ? `<button type="button" class="btn btn-outline btn-sm" onclick="copiarCodigo('${p.codigo_acesso}')">Copiar</button>` : ""}
             </td>
-            <td>
-              <button class="btn btn-danger" onclick="excluirPaciente('${p.id}')">Excluir</button>
+            <td style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="iniciarEdicaoPaciente('${p.id}')">Editar</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="excluirPaciente('${p.id}')">Excluir</button>
             </td>
           </tr>
         `;
@@ -1165,28 +1236,97 @@
 
     async function excluirPaciente(id) {
       if (!confirm("Deseja remover este paciente?")) return;
+      if (String(estado.editandoPacienteId) === String(id)) {
+        cancelarEdicaoPaciente();
+      }
       await sb.from("pacientes").delete().eq("id", id);
       await carregarTudo();
     }
 
-    function preencherSelectsPacientes() {
+    function preencherSelectsPacientes(preservados = {}) {
       const opts = estado.pacientes.map(p => `<option value="${p.id}">${p.nome} (${p.responsavel || "Resp."})</option>`).join("");
-      document.getElementById("ag-paciente").innerHTML = opts;
-      document.getElementById("pront-paciente").innerHTML = opts;
-      document.getElementById("doc-paciente").innerHTML = opts;
+      const agSel = document.getElementById("ag-paciente");
+      const prontSel = document.getElementById("pront-paciente");
+      const docSel = document.getElementById("doc-paciente");
+
+      agSel.innerHTML = opts;
+      prontSel.innerHTML = opts;
+      docSel.innerHTML = opts;
+
+      if (preservados.ag && estado.pacientes.some(p => String(p.id) === String(preservados.ag))) {
+        agSel.value = preservados.ag;
+      }
+      if (preservados.pront && estado.pacientes.some(p => String(p.id) === String(preservados.pront))) {
+        prontSel.value = preservados.pront;
+      }
+      if (preservados.doc && estado.pacientes.some(p => String(p.id) === String(preservados.doc))) {
+        docSel.value = preservados.doc;
+      }
+    }
+
+    // =========================================================================
+    // AGENDA & FINANCEIRO
+    // =========================================================================
+    function formatarParaInputDatetimeLocal(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function iniciarEdicaoSessao(id) {
+      const ses = estado.sessoes.find(s => String(s.id) === String(id));
+      if (!ses) return;
+
+      estado.editandoSessaoId = ses.id;
+      document.getElementById("ag-paciente").value = ses.paciente_id;
+      document.getElementById("ag-data").value = formatarParaInputDatetimeLocal(ses.data_hora);
+      document.getElementById("ag-valor").value = ses.valor ?? "";
+      document.getElementById("ag-pagamento").value = normalizarStatusPagamento(ses.status_pagamento);
+      document.getElementById("ag-forma").value = ses.forma_pagamento || "Pix";
+
+      document.getElementById("titulo-form-sessao").textContent = "Editando Sessão / Lançamento Financeiro";
+      document.getElementById("btn-salvar-sessao").textContent = "Atualizar Sessão";
+      document.getElementById("btn-cancelar-edicao-ses").classList.remove("hidden");
+      document.getElementById("ag-paciente").focus();
+      document.getElementById("sec-agenda").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function cancelarEdicaoSessao() {
+      estado.editandoSessaoId = null;
+      document.getElementById("form-cad-sessao").reset();
+      document.getElementById("titulo-form-sessao").textContent = "Agendamento de Sessões e Controle Financeiro";
+      document.getElementById("btn-salvar-sessao").textContent = "Registrar Sessão";
+      document.getElementById("btn-cancelar-edicao-ses").classList.add("hidden");
     }
 
     async function salvarSessao(e) {
       e.preventDefault();
-      const nova = {
+      const dadosSessao = {
         paciente_id: document.getElementById("ag-paciente").value,
         data_hora: document.getElementById("ag-data").value,
         valor: Number(document.getElementById("ag-valor").value),
-        status_pagamento: document.getElementById("ag-pagamento").value,
+        status_pagamento: normalizarStatusPagamento(document.getElementById("ag-pagamento").value),
         forma_pagamento: document.getElementById("ag-forma").value
       };
 
-      const { error } = await sb.from("sessoes").insert([nova]);
+      if (estado.editandoSessaoId) {
+        const { error } = await sb
+          .from("sessoes")
+          .update(dadosSessao)
+          .eq("id", estado.editandoSessaoId);
+
+        if (error) {
+          alert("Erro ao atualizar sessão: " + error.message);
+          return;
+        }
+        cancelarEdicaoSessao();
+        await carregarTudo();
+        return;
+      }
+
+      const { error } = await sb.from("sessoes").insert([dadosSessao]);
       if (error) {
         alert("Erro ao registrar sessão: " + error.message);
         return;
@@ -1198,7 +1338,7 @@
     function renderizarSessoes() {
       const tbody = document.getElementById("tabela-sessoes");
       tbody.innerHTML = estado.sessoes.map(s => {
-        const pac = estado.pacientes.find(p => p.id === s.paciente_id) || { nome: "Paciente", responsavel: "", cpf: "" };
+        const pac = estado.pacientes.find(p => String(p.id) === String(s.paciente_id)) || { nome: "Paciente", responsavel: "", cpf: "" };
         const pago = statusEhPago(s.status_pagamento);
         return `
           <tr>
@@ -1207,10 +1347,11 @@
             <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
             <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"} (${s.forma_pagamento || "Pix"})</span></td>
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="iniciarEdicaoSessao('${s.id}')">Editar</button>
               ${!pago
-                ? `<button type="button" class="btn btn-secondary" onclick="marcarComoPago('${s.id}')">Dar Baixa</button>`
+                ? `<button type="button" class="btn btn-secondary btn-sm" onclick="marcarComoPago('${s.id}')">Dar Baixa</button>`
                 : ""}
-              <button type="button" class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(pac)}, ${JSON.stringify(s)})'>Recibo A4</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick='imprimirReciboA4(${JSON.stringify(pac)}, ${JSON.stringify(s)})'>Recibo A4</button>
             </td>
           </tr>
         `;
@@ -1230,15 +1371,59 @@
       await carregarTudo();
     }
 
+    // =========================================================================
+    // PRONTUÁRIO SIGILOSO
+    // =========================================================================
+    function iniciarEdicaoEvolucao(id) {
+      const ev = estado.evolucoes.find(item => String(item.id) === String(id));
+      if (!ev) return;
+
+      estado.editandoEvolucaoId = ev.id;
+      document.getElementById("pront-paciente").value = ev.paciente_id;
+      document.getElementById("pront-data").value = ev.data_atendimento ? String(ev.data_atendimento).slice(0, 10) : "";
+      document.getElementById("pront-texto").value = ev.descricao || "";
+
+      document.getElementById("titulo-form-prontuario").textContent = "Editando Registro de Evolução Clínica";
+      document.getElementById("btn-salvar-evolucao").textContent = "Atualizar Evolução";
+      document.getElementById("btn-cancelar-edicao-evo").classList.remove("hidden");
+      renderizarEvolucoes();
+      document.getElementById("pront-texto").focus();
+      document.getElementById("sec-prontuario").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function cancelarEdicaoEvolucao() {
+      estado.editandoEvolucaoId = null;
+      document.getElementById("pront-data").value = "";
+      document.getElementById("pront-texto").value = "";
+      document.getElementById("titulo-form-prontuario").textContent = "Evolução Clínica e Prontuário (Acesso Restrito à Psicóloga)";
+      document.getElementById("btn-salvar-evolucao").textContent = "Salvar Evolução no Prontuário";
+      document.getElementById("btn-cancelar-edicao-evo").classList.add("hidden");
+    }
+
     async function salvarEvolucao(e) {
       e.preventDefault();
-      const nova = {
+      const dadosEvolucao = {
         paciente_id: document.getElementById("pront-paciente").value,
         data_atendimento: document.getElementById("pront-data").value,
         descricao: document.getElementById("pront-texto").value.trim()
       };
 
-      const { error } = await sb.from("evolucoes").insert([nova]);
+      if (estado.editandoEvolucaoId) {
+        const { error } = await sb
+          .from("evolucoes")
+          .update(dadosEvolucao)
+          .eq("id", estado.editandoEvolucaoId);
+
+        if (error) {
+          alert("Erro ao atualizar evolução: " + error.message);
+          return;
+        }
+        cancelarEdicaoEvolucao();
+        await carregarTudo();
+        return;
+      }
+
+      const { error } = await sb.from("evolucoes").insert([dadosEvolucao]);
       if (error) {
         alert("Erro ao salvar evolução: " + error.message);
         return;
@@ -1249,7 +1434,7 @@
 
     function renderizarEvolucoes() {
       const pacId = document.getElementById("pront-paciente").value;
-      const filtradas = estado.evolucoes.filter(ev => ev.paciente_id === pacId);
+      const filtradas = estado.evolucoes.filter(ev => String(ev.paciente_id) === String(pacId));
       const box = document.getElementById("lista-evolucoes");
 
       if (filtradas.length === 0) {
@@ -1259,7 +1444,10 @@
 
       box.innerHTML = filtradas.map(ev => `
         <div class="panel-box" style="background:var(--bg-body); margin-bottom:10px;">
-          <strong style="color:var(--primary)">Atendimento em ${ev.data_atendimento}</strong>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <strong style="color:var(--primary)">Atendimento em ${ev.data_atendimento}</strong>
+            <button type="button" class="btn btn-outline btn-sm" onclick="iniciarEdicaoEvolucao('${ev.id}')">Editar</button>
+          </div>
           <p style="margin-top:6px; white-space:pre-line;">${ev.descricao}</p>
         </div>
       `).join("");
@@ -1354,7 +1542,7 @@
     function preencherModeloDocumento() {
       const tipo = document.getElementById("doc-tipo").value;
       const pacId = document.getElementById("doc-paciente").value;
-      const pac = estado.pacientes.find(p => p.id === pacId) || { nome: "[Nome do Paciente]", responsavel: "[Nome do Responsável]", cpf: "[CPF]" };
+      const pac = estado.pacientes.find(p => String(p.id) === String(pacId)) || { nome: "[Nome do Paciente]", responsavel: "[Nome do Responsável]", cpf: "[CPF]" };
       const hoje = new Date().toLocaleDateString("pt-BR");
 
       if (tipo === "comparecimento") {
