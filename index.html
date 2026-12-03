@@ -446,15 +446,21 @@
 
       <!-- FORMULÁRIO CONSULTÓRIO -->
       <form id="form-login-psi" autocomplete="off" onsubmit="fazerLoginConsultorio(event)">
+        <!-- Campos isca invisíveis para absorver autopreenchimento agressivo do navegador -->
+        <input type="text" name="fake_psi_user" autocomplete="username" tabindex="-1"
+               style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
+        <input type="password" name="fake_psi_pass" autocomplete="current-password" tabindex="-1"
+               style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
+
         <div class="form-group">
           <label for="psi-email">E-mail de Acesso</label>
-          <input type="email" id="psi-email" name="user_login_no_fill" class="form-control"
+          <input type="email" id="psi-email" name="acesso_prof_campo_1" class="form-control"
                  placeholder="Digite seu e-mail" autocomplete="off" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <div class="form-group">
           <label for="psi-senha">Senha</label>
-          <input type="password" id="psi-senha" name="pass_login_no_fill" class="form-control"
+          <input type="password" id="psi-senha" name="acesso_prof_campo_2" class="form-control"
                  placeholder="Digite sua senha" autocomplete="new-password" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
@@ -463,13 +469,23 @@
 
       <!-- FORMULÁRIO PORTAL DO PACIENTE -->
       <form id="form-login-pac" class="hidden" autocomplete="off" onsubmit="fazerLoginPaciente(event)">
+        <!-- Campos isca invisíveis para impedir que o navegador injete e-mail/senha salvos no CPF/Código -->
+        <input type="text" name="fake_pac_user" autocomplete="username" tabindex="-1"
+               style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
+        <input type="password" name="fake_pac_pass" autocomplete="current-password" tabindex="-1"
+               style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
+
         <div class="form-group">
           <label for="pac-cpf">CPF do Paciente ou Responsável</label>
-          <input type="text" id="pac-cpf" class="form-control" placeholder="000.000.000-00" required />
+          <input type="text" id="pac-cpf" name="doc_ident_campo_1" class="form-control"
+                 placeholder="000.000.000-00" autocomplete="off" inputmode="numeric" readonly
+                 onfocus="this.removeAttribute('readonly');" required />
         </div>
         <div class="form-group">
           <label for="pac-codigo">Código de Acesso (informado pelo consultório)</label>
-          <input type="password" id="pac-codigo" class="form-control" placeholder="Digite o código" required />
+          <input type="password" id="pac-codigo" name="chave_acesso_campo_2" class="form-control"
+                 placeholder="Digite o código" autocomplete="new-password" readonly
+                 onfocus="this.removeAttribute('readonly');" required />
         </div>
         <button type="submit" class="btn btn-secondary btn-full">Acessar Meus Documentos e Agenda</button>
       </form>
@@ -785,10 +801,25 @@
       assinaturaImgData: ""
     };
 
-    // Limpeza preventiva do formulário de login
+    function limparCamposLogin() {
+      const campos = ["psi-email", "psi-senha", "pac-cpf", "pac-codigo"];
+      campos.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.value = "";
+          el.setAttribute("readonly", "readonly");
+        }
+      });
+    }
+
+    // Limpeza preventiva imediata e após carregamento (combate autopreenchimento atrasado do navegador)
+    limparCamposLogin();
+
     window.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("psi-email").value = "";
-      document.getElementById("psi-senha").value = "";
+      limparCamposLogin();
+      setTimeout(limparCamposLogin, 120);
+      setTimeout(limparCamposLogin, 500);
+
       document.getElementById("login-crp-label").textContent =
         `${CONFIG_SISTEMA.CLINICA.crp} • ${CONFIG_SISTEMA.CLINICA.cidadeEstado}`;
       document.getElementById("top-nome-prof").textContent = CONFIG_SISTEMA.CLINICA.nomeProfissional;
@@ -805,6 +836,7 @@
       document.getElementById("tab-btn-pac").classList.toggle("active", tipo === "pac");
       document.getElementById("form-login-psi").classList.toggle("hidden", tipo !== "psi");
       document.getElementById("form-login-pac").classList.toggle("hidden", tipo !== "pac");
+      limparCamposLogin();
     }
 
     function mostrarErroLogin(msg) {
