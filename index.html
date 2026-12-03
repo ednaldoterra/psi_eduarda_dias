@@ -464,7 +464,7 @@
       </div>
       <div class="login-subtitle" id="login-crp-label">CRP 08/43982</div>
 
-      <div class="tabs-login">
+      <div class="tabs-login" id="login-tabs-container">
         <button type="button" class="tab-login-btn active" id="tab-btn-psi" onclick="alternarAbaLogin('psi')">Consultório</button>
         <button type="button" class="tab-login-btn" id="tab-btn-pac" onclick="alternarAbaLogin('pac')">Portal do Paciente</button>
       </div>
@@ -493,6 +493,27 @@
         <button type="submit" class="btn btn-primary btn-full">Entrar no Consultório</button>
         <div style="text-align:center; margin-top:10px;">
           <button type="button" class="btn-link" onclick="recuperarSenhaConsultorio()">Esqueci minha senha</button>
+        </div>
+      </form>
+
+      <!-- FORMULÁRIO DEFINIR NOVA SENHA (APÓS LINK DE RECUPERAÇÃO) -->
+      <form id="form-nova-senha" class="hidden" autocomplete="off" onsubmit="salvarNovaSenha(event)">
+        <div class="alert-box alert-info" style="margin-bottom:14px;">
+          Digite e confirme sua nova senha para concluir a recuperação.
+        </div>
+        <div class="form-group">
+          <label for="nova-senha-1">Nova Senha</label>
+          <input type="password" id="nova-senha-1" class="form-control"
+                 placeholder="Mínimo 6 caracteres" autocomplete="new-password" minlength="6" required />
+        </div>
+        <div class="form-group">
+          <label for="nova-senha-2">Confirmar Nova Senha</label>
+          <input type="password" id="nova-senha-2" class="form-control"
+                 placeholder="Repita a nova senha" autocomplete="new-password" minlength="6" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Salvar Nova Senha</button>
+        <div style="text-align:center; margin-top:10px;">
+          <button type="button" class="btn-link" onclick="cancelarRecuperacaoSenha()">Voltar ao login</button>
         </div>
       </form>
 
@@ -829,8 +850,60 @@
       evolucoes: [],
       assinaturaModo: "arquivo_padrao",
       assinaturaImgData: "",
-      codigoEditadoManualmente: false
+      codigoEditadoManualmente: false,
+      recuperandoSenha: false
     };
+
+    // Detecta quando o usuário retorna pelo link de redefinição de senha do Supabase
+    sb.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        estado.recuperandoSenha = true;
+        abrirTelaNovaSenha();
+      }
+    });
+
+    function abrirTelaNovaSenha() {
+      document.getElementById("view-login").classList.remove("hidden");
+      document.getElementById("view-admin").classList.add("hidden");
+      document.getElementById("view-paciente").classList.add("hidden");
+      document.getElementById("login-tabs-container").classList.add("hidden");
+      document.getElementById("form-login-psi").classList.add("hidden");
+      document.getElementById("form-login-pac").classList.add("hidden");
+      document.getElementById("form-nova-senha").classList.remove("hidden");
+      document.getElementById("nova-senha-1").value = "";
+      document.getElementById("nova-senha-2").value = "";
+      document.getElementById("login-feedback").classList.add("hidden");
+    }
+
+    function cancelarRecuperacaoSenha() {
+      estado.recuperandoSenha = false;
+      document.getElementById("form-nova-senha").classList.add("hidden");
+      document.getElementById("login-tabs-container").classList.remove("hidden");
+      alternarAbaLogin("psi");
+    }
+
+    async function salvarNovaSenha(e) {
+      e.preventDefault();
+      const s1 = document.getElementById("nova-senha-1").value;
+      const s2 = document.getElementById("nova-senha-2").value;
+
+      if (s1 !== s2) {
+        mostrarErroLogin("As senhas digitadas não conferem.");
+        return;
+      }
+
+      const { error } = await sb.auth.updateUser({ password: s1 });
+      if (error) {
+        mostrarErroLogin("Não foi possível atualizar a senha. Solicite um novo link e tente novamente.");
+        return;
+      }
+
+      estado.recuperandoSenha = false;
+      document.getElementById("form-nova-senha").classList.add("hidden");
+      document.getElementById("login-tabs-container").classList.remove("hidden");
+      alternarAbaLogin("psi");
+      mostrarAvisoLogin("Senha atualizada com sucesso! Agora faça login com sua nova senha.", "success");
+    }
 
     function limparCamposLogin() {
       const campos = ["psi-email", "psi-senha", "pac-cpf", "pac-codigo"];
@@ -861,6 +934,8 @@
 
     function alternarAbaLogin(tipo) {
       document.getElementById("login-feedback").classList.add("hidden");
+      document.getElementById("form-nova-senha").classList.add("hidden");
+      document.getElementById("login-tabs-container").classList.remove("hidden");
       document.getElementById("tab-btn-psi").classList.toggle("active", tipo === "psi");
       document.getElementById("tab-btn-pac").classList.toggle("active", tipo === "pac");
       document.getElementById("form-login-psi").classList.toggle("hidden", tipo !== "psi");
