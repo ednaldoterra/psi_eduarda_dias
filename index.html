@@ -866,6 +866,10 @@
       recuperandoSenha: false
     };
 
+    function apenasDigitos(valor) {
+      return String(valor || "").replace(/\D/g, "");
+    }
+
     function statusEhPago(status) {
       return String(status || "").trim().toLowerCase() === "pago";
     }
@@ -1015,21 +1019,34 @@
 
     async function fazerLoginPaciente(e) {
       e.preventDefault();
-      const cpf = document.getElementById("pac-cpf").value.trim();
-      const codigo = document.getElementById("pac-codigo").value.trim();
+      const cpfDigitado = apenasDigitos(document.getElementById("pac-cpf").value);
+      const codigoDigitado = String(document.getElementById("pac-codigo").value || "").trim();
+
+      if (!cpfDigitado || !codigoDigitado) {
+        mostrarErroLogin("Informe o CPF e o código de acesso.");
+        return;
+      }
 
       const { data: pacs, error } = await sb
         .from("pacientes")
-        .select("*")
-        .eq("cpf", cpf)
-        .eq("codigo_acesso", codigo);
+        .select("*");
 
-      if (error || !pacs || pacs.length === 0) {
+      if (error) {
+        mostrarErroLogin("Erro ao consultar o cadastro: " + error.message);
+        return;
+      }
+
+      const paciente = (pacs || []).find(p => {
+        const cpfBanco = apenasDigitos(p.cpf);
+        const codBanco = String(p.codigo_acesso || "").trim();
+        return cpfBanco && cpfBanco === cpfDigitado && codBanco === codigoDigitado;
+      });
+
+      if (!paciente) {
         mostrarErroLogin("CPF ou código de acesso não encontrado.");
         return;
       }
 
-      const paciente = pacs[0];
       document.getElementById("view-login").classList.add("hidden");
       document.getElementById("view-paciente").classList.remove("hidden");
       document.getElementById("pac-portal-nome").textContent = `Paciente: ${paciente.nome}`;
@@ -1123,8 +1140,8 @@
       if (estado.codigoEditadoManualmente) return;
       const cpfInput = document.getElementById("cad-pac-cpf");
       const codInput = document.getElementById("cad-pac-codigo");
-      const apenasNumeros = (cpfInput.value || "").replace(/\D/g, "");
-      codInput.value = apenasNumeros.length >= 4 ? apenasNumeros.slice(-4) : "";
+      const numeros = apenasDigitos(cpfInput.value);
+      codInput.value = numeros.length >= 4 ? numeros.slice(-4) : "";
     }
 
     function marcarCodigoEditadoManualmente() {
@@ -1165,11 +1182,11 @@
     async function salvarPaciente(e) {
       e.preventDefault();
       const cpfValor = document.getElementById("cad-pac-cpf").value.trim();
-      const apenasNumeros = cpfValor.replace(/\D/g, "");
+      const numeros = apenasDigitos(cpfValor);
       let codigoValor = document.getElementById("cad-pac-codigo").value.trim();
 
-      if (!codigoValor && apenasNumeros.length >= 4) {
-        codigoValor = apenasNumeros.slice(-4);
+      if (!codigoValor && numeros.length >= 4) {
+        codigoValor = numeros.slice(-4);
       }
 
       const dadosPaciente = {
