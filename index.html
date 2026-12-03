@@ -60,7 +60,7 @@
 
     .login-logo-box {
       text-align: center;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       background: #FFFFFF;
       padding: 8px;
       border-radius: 14px;
@@ -77,10 +77,16 @@
 
     .login-subtitle {
       text-align: center;
-      color: var(--secondary);
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 22px;
+      color: var(--primary);
+      background: var(--primary-light);
+      display: block;
+      width: fit-content;
+      margin: 0 auto 20px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
     }
 
     .tabs-login {
@@ -151,6 +157,12 @@
       font-size: 0.92rem;
       cursor: pointer;
       transition: 0.2s;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
     }
 
     .btn-primary {
@@ -435,7 +447,7 @@
       <div class="login-logo-box">
         <img id="login-logo" src="duda-logo.jpeg" alt="Eduarda Dias Corrêa - Psicóloga" />
       </div>
-      <div class="login-subtitle" id="login-crp-label">CRP 08/43982 • Londrina - PR</div>
+      <div class="login-subtitle" id="login-crp-label">CRP 08/43982</div>
 
       <div class="tabs-login">
         <button type="button" class="tab-login-btn active" id="tab-btn-psi" onclick="alternarAbaLogin('psi')">Consultório</button>
@@ -446,7 +458,6 @@
 
       <!-- FORMULÁRIO CONSULTÓRIO -->
       <form id="form-login-psi" autocomplete="off" onsubmit="fazerLoginConsultorio(event)">
-        <!-- Campos isca invisíveis para absorver autopreenchimento agressivo do navegador -->
         <input type="text" name="fake_psi_user" autocomplete="username" tabindex="-1"
                style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
         <input type="password" name="fake_psi_pass" autocomplete="current-password" tabindex="-1"
@@ -469,7 +480,6 @@
 
       <!-- FORMULÁRIO PORTAL DO PACIENTE -->
       <form id="form-login-pac" class="hidden" autocomplete="off" onsubmit="fazerLoginPaciente(event)">
-        <!-- Campos isca invisíveis para impedir que o navegador injete e-mail/senha salvos no CPF/Código -->
         <input type="text" name="fake_pac_user" autocomplete="username" tabindex="-1"
                style="position:absolute; opacity:0; height:0; width:0; pointer-events:none;" />
         <input type="password" name="fake_pac_pass" autocomplete="current-password" tabindex="-1"
@@ -482,9 +492,9 @@
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <div class="form-group">
-          <label for="pac-codigo">Código de Acesso (informado pelo consultório)</label>
+          <label for="pac-codigo">Código de Acesso (4 últimos números do CPF)</label>
           <input type="password" id="pac-codigo" name="chave_acesso_campo_2" class="form-control"
-                 placeholder="Digite o código" autocomplete="new-password" readonly
+                 placeholder="Ex: 4 últimos dígitos do CPF" autocomplete="new-password" readonly
                  onfocus="this.removeAttribute('readonly');" required />
         </div>
         <button type="submit" class="btn btn-secondary btn-full">Acessar Meus Documentos e Agenda</button>
@@ -543,7 +553,7 @@
           <h2>Cadastro de Pacientes e Responsáveis</h2>
         </div>
 
-        <form onsubmit="salvarPaciente(event)" class="grid-3" style="margin-bottom:20px;">
+        <form id="form-cad-paciente" onsubmit="salvarPaciente(event)" class="grid-3" style="margin-bottom:20px;">
           <div class="form-group">
             <label>Nome do Paciente (Criança/Adolescente)</label>
             <input type="text" id="cad-pac-nome" class="form-control" required />
@@ -558,15 +568,17 @@
           </div>
           <div class="form-group">
             <label>CPF (para Recibo e Portal)</label>
-            <input type="text" id="cad-pac-cpf" class="form-control" placeholder="000.000.000-00" required />
+            <input type="text" id="cad-pac-cpf" class="form-control" placeholder="000.000.000-00"
+                   oninput="sugerirCodigoPorCpf()" required />
           </div>
           <div class="form-group">
             <label>WhatsApp do Responsável</label>
             <input type="text" id="cad-pac-whats" class="form-control" placeholder="(43) 99999-9999" />
           </div>
           <div class="form-group">
-            <label>Código de Acesso ao Portal</label>
-            <input type="text" id="cad-pac-codigo" class="form-control" placeholder="Ex: 1234" required />
+            <label>Código de Acesso ao Portal (padrão: 4 últimos do CPF)</label>
+            <input type="text" id="cad-pac-codigo" class="form-control" placeholder="Gerado automaticamente"
+                   oninput="marcarCodigoEditadoManualmente()" required />
           </div>
           <div style="grid-column: 1 / -1;">
             <button type="submit" class="btn btn-primary">Salvar Paciente</button>
@@ -798,7 +810,8 @@
       sessoes: [],
       evolucoes: [],
       assinaturaModo: "arquivo_padrao",
-      assinaturaImgData: ""
+      assinaturaImgData: "",
+      codigoEditadoManualmente: false
     };
 
     function limparCamposLogin() {
@@ -812,7 +825,6 @@
       });
     }
 
-    // Limpeza preventiva imediata e após carregamento (combate autopreenchimento atrasado do navegador)
     limparCamposLogin();
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -820,8 +832,7 @@
       setTimeout(limparCamposLogin, 120);
       setTimeout(limparCamposLogin, 500);
 
-      document.getElementById("login-crp-label").textContent =
-        `${CONFIG_SISTEMA.CLINICA.crp} • ${CONFIG_SISTEMA.CLINICA.cidadeEstado}`;
+      document.getElementById("login-crp-label").textContent = CONFIG_SISTEMA.CLINICA.crp;
       document.getElementById("top-nome-prof").textContent = CONFIG_SISTEMA.CLINICA.nomeProfissional;
       document.getElementById("top-esp-crp").textContent =
         `${CONFIG_SISTEMA.CLINICA.especialidade} • ${CONFIG_SISTEMA.CLINICA.crp}`;
@@ -955,15 +966,36 @@
       document.getElementById("stat-pendente").textContent = `R$ ${pendente.toFixed(2).replace(".", ",")}`;
     }
 
+    function sugerirCodigoPorCpf() {
+      if (estado.codigoEditadoManualmente) return;
+      const cpfInput = document.getElementById("cad-pac-cpf");
+      const codInput = document.getElementById("cad-pac-codigo");
+      const apenasNumeros = (cpfInput.value || "").replace(/\D/g, "");
+      codInput.value = apenasNumeros.length >= 4 ? apenasNumeros.slice(-4) : "";
+    }
+
+    function marcarCodigoEditadoManualmente() {
+      const codInput = document.getElementById("cad-pac-codigo");
+      estado.codigoEditadoManualmente = codInput.value.trim().length > 0;
+    }
+
     async function salvarPaciente(e) {
       e.preventDefault();
+      const cpfValor = document.getElementById("cad-pac-cpf").value.trim();
+      const apenasNumeros = cpfValor.replace(/\D/g, "");
+      let codigoValor = document.getElementById("cad-pac-codigo").value.trim();
+
+      if (!codigoValor && apenasNumeros.length >= 4) {
+        codigoValor = apenasNumeros.slice(-4);
+      }
+
       const novo = {
         nome: document.getElementById("cad-pac-nome").value.trim(),
         data_nascimento: document.getElementById("cad-pac-nasc").value || null,
         responsavel: document.getElementById("cad-pac-resp").value.trim(),
-        cpf: document.getElementById("cad-pac-cpf").value.trim(),
+        cpf: cpfValor,
         whatsapp: document.getElementById("cad-pac-whats").value.trim(),
-        codigo_acesso: document.getElementById("cad-pac-codigo").value.trim()
+        codigo_acesso: codigoValor
       };
 
       const { error } = await sb.from("pacientes").insert([novo]);
@@ -972,23 +1004,35 @@
         return;
       }
       e.target.reset();
+      estado.codigoEditadoManualmente = false;
       await carregarTudo();
+    }
+
+    function copiarCodigo(codigo) {
+      if (!codigo || codigo === "-") return;
+      navigator.clipboard?.writeText(codigo);
     }
 
     function renderizarPacientes() {
       const tbody = document.getElementById("tabela-pacientes");
-      tbody.innerHTML = estado.pacientes.map(p => `
-        <tr>
-          <td><strong>${p.nome}</strong></td>
-          <td>${p.responsavel || "-"}</td>
-          <td>${p.cpf || "-"}</td>
-          <td>${p.whatsapp || "-"}</td>
-          <td><span class="badge badge-info">${p.codigo_acesso || "-"}</span></td>
-          <td>
-            <button class="btn btn-danger" onclick="excluirPaciente('${p.id}')">Excluir</button>
-          </td>
-        </tr>
-      `).join("");
+      tbody.innerHTML = estado.pacientes.map(p => {
+        const cod = p.codigo_acesso || "-";
+        return `
+          <tr>
+            <td><strong>${p.nome}</strong></td>
+            <td>${p.responsavel || "-"}</td>
+            <td>${p.cpf || "-"}</td>
+            <td>${p.whatsapp || "-"}</td>
+            <td>
+              <span class="badge badge-info">${cod}</span>
+              ${p.codigo_acesso ? `<button type="button" class="btn btn-outline btn-sm" onclick="copiarCodigo('${p.codigo_acesso}')">Copiar</button>` : ""}
+            </td>
+            <td>
+              <button class="btn btn-danger" onclick="excluirPaciente('${p.id}')">Excluir</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function excluirPaciente(id) {
