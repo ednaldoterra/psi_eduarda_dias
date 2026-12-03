@@ -13,10 +13,10 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Eduarda Dias Corrêa | Psicologia da Infância e Adolescência" />
   <meta property="og:description" content="Consultório de Psicologia — CRP 08/43982 • Londrina - PR." />
-  <meta property="og:image" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
-  <meta property="og:image:secure_url" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
+  <meta property="og:image" content="https://ednaldoterra.github.io/psi_eduarda_dias/duda-logo.jpeg" />
+  <meta property="og:image:secure_url" content="https://ednaldoterra.github.io/psi_eduarda_dias/duda-logo.jpeg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://ednaldoterra.github.io/SEU-REPOSITORIO/duda-logo.jpeg" />
+  <meta name="twitter:image" content="https://ednaldoterra.github.io/psi_eduarda_dias/duda-logo.jpeg" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -56,6 +56,7 @@
     .login-wrapper {
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 20px;
@@ -303,7 +304,7 @@
     .container {
       max-width: 1200px;
       margin: 0 auto;
-      padding: 24px 18px 60px;
+      padding: 24px 18px 36px;
     }
 
     .nav-pills {
@@ -489,6 +490,19 @@
       text-align: center;
     }
 
+    /* RODAPÉ DE CRÉDITOS DO SISTEMA */
+    .portal-footer {
+      text-align: center;
+      padding: 18px 16px 28px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .login-footer {
+      margin-top: 18px;
+      padding-bottom: 8px;
+    }
+
     /* ÁREA DE IMPRESSÃO A4 (RECIBOS E LAUDOS) */
     #print-area {
       display: none;
@@ -602,6 +616,10 @@
         <button type="submit" class="btn btn-secondary btn-full">Acessar Meus Documentos e Agenda</button>
       </form>
     </div>
+
+    <footer class="portal-footer login-footer">
+      Desenvolvido por Sistema Terra - Todos os direitos reservados
+    </footer>
   </div>
 
   <!-- PAINEL ADMINISTRATIVO DA PSICÓLOGA -->
@@ -847,6 +865,10 @@
         <button type="button" class="btn btn-primary" onclick="imprimirDocumentoClinico()">Gerar e Imprimir Documento (A4)</button>
       </section>
     </main>
+
+    <footer class="portal-footer">
+      Desenvolvido por Sistema Terra - Todos os direitos reservados
+    </footer>
   </div>
 
   <!-- PORTAL DO PACIENTE / RESPONSÁVEL -->
@@ -915,6 +937,10 @@
         </div>
       </div>
     </main>
+
+    <footer class="portal-footer">
+      Desenvolvido por Sistema Terra - Todos os direitos reservados
+    </footer>
   </div>
 
   <!-- ÁREA DE IMPRESSÃO A4 -->
