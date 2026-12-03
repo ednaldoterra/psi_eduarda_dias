@@ -854,6 +854,10 @@
       recuperandoSenha: false
     };
 
+    function statusEhPago(status) {
+      return String(status || "").trim().toLowerCase() === "pago";
+    }
+
     // Detecta quando o usuário retorna pelo link de redefinição de senha do Supabase
     sb.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -1023,18 +1027,21 @@
         .order("data_hora", { ascending: false });
 
       const tbody = document.getElementById("tabela-portal-sessoes");
-      tbody.innerHTML = (sessoesPac || []).map(s => `
-        <tr>
-          <td>${formatarDataHora(s.data_hora)}</td>
-          <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
-          <td><span class="badge ${s.status_pagamento === "Pago" ? "badge-pago" : "badge-pendente"}">${s.status_pagamento}</span></td>
-          <td>
-            ${s.status_pagamento === "Pago"
-              ? `<button class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(paciente)}, ${JSON.stringify(s)})'>Imprimir Recibo A4</button>`
-              : `<small style="color:var(--text-muted)">Disponível após confirmação</small>`}
-          </td>
-        </tr>
-      `).join("");
+      tbody.innerHTML = (sessoesPac || []).map(s => {
+        const pago = statusEhPago(s.status_pagamento);
+        return `
+          <tr>
+            <td>${formatarDataHora(s.data_hora)}</td>
+            <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
+            <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"}</span></td>
+            <td>
+              ${pago
+                ? `<button class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(paciente)}, ${JSON.stringify(s)})'>Imprimir Recibo A4</button>`
+                : `<small style="color:var(--text-muted)">Disponível após confirmação</small>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function sairSistema() {
@@ -1079,7 +1086,7 @@
       let pendente = 0;
       estado.sessoes.forEach(s => {
         const val = Number(s.valor || 0);
-        if (s.status_pagamento === "Pago") recebido += val;
+        if (statusEhPago(s.status_pagamento)) recebido += val;
         else pendente += val;
       });
 
@@ -1192,17 +1199,18 @@
       const tbody = document.getElementById("tabela-sessoes");
       tbody.innerHTML = estado.sessoes.map(s => {
         const pac = estado.pacientes.find(p => p.id === s.paciente_id) || { nome: "Paciente", responsavel: "", cpf: "" };
+        const pago = statusEhPago(s.status_pagamento);
         return `
           <tr>
             <td>${formatarDataHora(s.data_hora)}</td>
             <td><strong>${pac.nome}</strong></td>
             <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
-            <td><span class="badge ${s.status_pagamento === "Pago" ? "badge-pago" : "badge-pendente"}">${s.status_pagamento} (${s.forma_pagamento || "Pix"})</span></td>
+            <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"} (${s.forma_pagamento || "Pix"})</span></td>
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${s.status_pagamento !== "Pago"
-                ? `<button class="btn btn-secondary" onclick="marcarComoPago('${s.id}')">Dar Baixa</button>`
+              ${!pago
+                ? `<button type="button" class="btn btn-secondary" onclick="marcarComoPago('${s.id}')">Dar Baixa</button>`
                 : ""}
-              <button class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(pac)}, ${JSON.stringify(s)})'>Recibo A4</button>
+              <button type="button" class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(pac)}, ${JSON.stringify(s)})'>Recibo A4</button>
             </td>
           </tr>
         `;
@@ -1210,7 +1218,15 @@
     }
 
     async function marcarComoPago(id) {
-      await sb.from("sessoes").update({ status_pagamento: "Pago" }).eq("id", id);
+      const { error } = await sb
+        .from("sessoes")
+        .update({ status_pagamento: "Pago" })
+        .eq("id", id);
+
+      if (error) {
+        alert("Não foi possível dar baixa na sessão: " + error.message);
+        return;
+      }
       await carregarTudo();
     }
 
