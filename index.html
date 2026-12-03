@@ -465,6 +465,14 @@
       margin-top: 10px;
     }
 
+    .sigilo-box {
+      background: var(--bg-body);
+      border: 1.5px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
     /* ASSINATURA DIGITAL */
     .sig-tabs {
       display: flex;
@@ -788,36 +796,48 @@
       <section id="sec-prontuario" class="panel-box hidden">
         <div class="panel-header">
           <h2 id="titulo-form-prontuario">Evolução Clínica e Prontuário (Acesso Restrito à Psicóloga)</h2>
-          <button type="button" id="btn-cancelar-edicao-evo" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoEvolucao()">
-            Cancelar Edição
-          </button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-bloquear-prontuario" class="btn btn-outline btn-sm hidden" onclick="bloquearSigiloSessao()">
+              Bloquear Sigilo
+            </button>
+            <button type="button" id="btn-cancelar-edicao-evo" class="btn btn-outline btn-sm hidden" onclick="cancelarEdicaoEvolucao()">
+              Cancelar Edição
+            </button>
+          </div>
         </div>
 
-        <form id="form-cad-evolucao" onsubmit="salvarEvolucao(event)" style="margin-bottom:20px;">
-          <div class="grid-2">
-            <div class="form-group">
-              <label>Paciente</label>
-              <select id="pront-paciente" class="form-control" onchange="renderizarEvolucoes()" required></select>
-            </div>
-            <div class="form-group">
-              <label>Data do Atendimento</label>
-              <input type="date" id="pront-data" class="form-control" required />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Registro de Evolução / Observações Clínicas (CFP)</label>
-            <textarea id="pront-texto" rows="4" class="form-control" placeholder="Descreva a evolução da sessão..." required></textarea>
-          </div>
-          <button type="submit" id="btn-salvar-evolucao" class="btn btn-primary">Salvar Evolução no Prontuário</button>
-        </form>
+        <div id="prontuario-bloqueado-box" class="sigilo-box hidden"></div>
 
-        <div id="lista-evolucoes"></div>
+        <div id="prontuario-conteudo-liberado" class="hidden">
+          <form id="form-cad-evolucao" onsubmit="salvarEvolucao(event)" style="margin-bottom:20px;">
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Paciente</label>
+                <select id="pront-paciente" class="form-control" onchange="renderizarEvolucoes()" required></select>
+              </div>
+              <div class="form-group">
+                <label>Data do Atendimento</label>
+                <input type="date" id="pront-data" class="form-control" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Registro de Evolução / Observações Clínicas (CFP)</label>
+              <textarea id="pront-texto" rows="4" class="form-control" placeholder="Descreva a evolução da sessão..." required></textarea>
+            </div>
+            <button type="submit" id="btn-salvar-evolucao" class="btn btn-primary">Salvar Evolução no Prontuário</button>
+          </form>
+
+          <div id="lista-evolucoes"></div>
+        </div>
       </section>
 
       <!-- SEÇÃO 4: DOCUMENTOS & ASSINATURA -->
       <section id="sec-documentos" class="panel-box hidden">
         <div class="panel-header">
           <h2>Emissão de Declarações, Laudos e Assinatura Profissional</h2>
+          <button type="button" id="btn-bloquear-laudo" class="btn btn-outline btn-sm hidden" onclick="bloquearSigiloSessao()">
+            Bloquear Sigilo
+          </button>
         </div>
 
         <div class="grid-2" style="margin-bottom:16px;">
@@ -827,7 +847,7 @@
           </div>
           <div class="form-group">
             <label>Tipo de Documento</label>
-            <select id="doc-tipo" class="form-control" onchange="preencherModeloDocumento()">
+            <select id="doc-tipo" class="form-control" onchange="aoMudarTipoDocumento()">
               <option value="comparecimento">Declaração de Comparecimento</option>
               <option value="acompanhamento">Declaração de Acompanhamento Psicológico</option>
               <option value="laudo">Laudo / Parecer Psicológico</option>
@@ -835,34 +855,38 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label>Texto do Documento</label>
-          <textarea id="doc-texto" rows="6" class="form-control"></textarea>
+        <div id="laudo-sigilo-box" class="sigilo-box hidden"></div>
+
+        <div id="doc-editor-box">
+          <div class="form-group">
+            <label>Texto do Documento</label>
+            <textarea id="doc-texto" rows="6" class="form-control"></textarea>
+          </div>
+
+          <!-- MÓDULO DE ASSINATURA DIGITAL -->
+          <div class="panel-box" style="background:var(--bg-body);">
+            <h3 style="font-size:1rem; color:var(--secondary); margin-bottom:10px;">Assinatura da Profissional (Aplicada em Todos os Documentos e Recibos)</h3>
+            <div class="sig-tabs">
+              <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('arquivo_padrao')">Assinatura Padrão (duda-assinatura.png)</button>
+              <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('tipografica')">Tipográfica</button>
+              <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('desenho')">Desenhar na Tela</button>
+              <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('upload')">Substituir Imagem</button>
+            </div>
+
+            <div id="sig-box-desenho" class="hidden">
+              <canvas id="canvas-assinatura" width="360" height="110" class="sig-canvas"></canvas><br/>
+              <button type="button" class="btn btn-outline" style="margin-top:6px;" onclick="limparCanvasAssinatura()">Limpar Traço</button>
+            </div>
+
+            <div id="sig-box-upload" class="hidden">
+              <input type="file" accept="image/*" onchange="carregarImagemAssinatura(event)" />
+            </div>
+
+            <div class="sig-preview-box" id="sig-preview"></div>
+          </div>
+
+          <button type="button" class="btn btn-primary" onclick="imprimirDocumentoClinico()">Gerar e Imprimir Documento (A4)</button>
         </div>
-
-        <!-- MÓDULO DE ASSINATURA DIGITAL -->
-        <div class="panel-box" style="background:var(--bg-body);">
-          <h3 style="font-size:1rem; color:var(--secondary); margin-bottom:10px;">Assinatura da Profissional (Aplicada em Todos os Documentos e Recibos)</h3>
-          <div class="sig-tabs">
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('arquivo_padrao')">Assinatura Padrão (duda-assinatura.png)</button>
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('tipografica')">Tipográfica</button>
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('desenho')">Desenhar na Tela</button>
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('upload')">Substituir Imagem</button>
-          </div>
-
-          <div id="sig-box-desenho" class="hidden">
-            <canvas id="canvas-assinatura" width="360" height="110" class="sig-canvas"></canvas><br/>
-            <button type="button" class="btn btn-outline" style="margin-top:6px;" onclick="limparCanvasAssinatura()">Limpar Traço</button>
-          </div>
-
-          <div id="sig-box-upload" class="hidden">
-            <input type="file" accept="image/*" onchange="carregarImagemAssinatura(event)" />
-          </div>
-
-          <div class="sig-preview-box" id="sig-preview"></div>
-        </div>
-
-        <button type="button" class="btn btn-primary" onclick="imprimirDocumentoClinico()">Gerar e Imprimir Documento (A4)</button>
       </section>
     </main>
 
@@ -953,6 +977,7 @@
     const CONFIG_SISTEMA = {
       SUPABASE_URL: "https://qryreqpaxwylgblogxbk.supabase.co",
       SUPABASE_KEY: "sb_publishable_i8jY70ZGZNe1LtQCBs479g_FaNj6BvE",
+      PIN_STORAGE_KEY: "sistema_terra_psi_sigilo_pin_hash_v1",
 
       CLINICA: {
         nomeClinica: "Consultório de Psicologia Eduarda Dias Corrêa",
@@ -986,7 +1011,9 @@
       recuperandoSenha: false,
       pacientePortalAtual: null,
       sessoesPortalAtual: [],
-      sessaoAlvoId: null
+      sessaoAlvoId: null,
+      sigiloDesbloqueado: false,
+      modoTrocaPin: false
     };
 
     function apenasDigitos(valor) {
@@ -1015,6 +1042,206 @@
       if (pacienteId) url.searchParams.set("pac", pacienteId);
       if (sessaoId) url.searchParams.set("ses", sessaoId);
       return url.toString();
+    }
+
+    // =========================================================================
+    // PIN DE SIGILO (GERADO NA TELA E SALVO NO NAVEGADOR)
+    // =========================================================================
+    async function gerarHashPin(pin) {
+      const texto = String(pin || "").trim();
+      if (window.crypto && window.crypto.subtle) {
+        const buffer = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+        return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      return btoa(unescape(encodeURIComponent(texto)));
+    }
+
+    function obterHashPinSalvo() {
+      try {
+        return localStorage.getItem(CONFIG_SISTEMA.PIN_STORAGE_KEY) || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function salvarHashPinNoNavegador(hash) {
+      try {
+        localStorage.setItem(CONFIG_SISTEMA.PIN_STORAGE_KEY, hash);
+      } catch (_) {}
+    }
+
+    function limparHashPinNoNavegador() {
+      try {
+        localStorage.removeItem(CONFIG_SISTEMA.PIN_STORAGE_KEY);
+      } catch (_) {}
+    }
+
+    function montarHtmlCaixaPin(contexto, erroMsg = "") {
+      const temPinSalvo = Boolean(obterHashPinSalvo());
+      const titulo = contexto === "laudo"
+        ? "Proteção por PIN para Emissão de Laudo"
+        : "Proteção por PIN do Prontuário Sigiloso";
+
+      const alertaErro = erroMsg
+        ? `<div class="alert-box alert-error" style="margin-bottom:12px;">${erroMsg}</div>`
+        : "";
+
+      if (!temPinSalvo || estado.modoTrocaPin) {
+        const subtexto = estado.modoTrocaPin
+          ? "Defina um novo PIN de 4 a 8 dígitos para este navegador."
+          : "Nenhum PIN foi criado neste navegador ainda. Crie seu PIN agora (ele ficará salvo neste navegador para o Prontuário e Laudos).";
+
+        return `
+          <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">${titulo}</h3>
+          <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">${subtexto}</p>
+          ${alertaErro}
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Criar PIN (4 a 8 dígitos)</label>
+              <input type="password" id="pin-novo-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Ex.: 1234" />
+            </div>
+            <div class="form-group">
+              <label>Confirmar PIN</label>
+              <input type="password" id="pin-confirma-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Repita o PIN" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="definirNovoPinSigilo('${contexto}')">Salvar e Desbloquear</button>
+            ${estado.modoTrocaPin
+              ? `<button type="button" class="btn btn-outline btn-sm" onclick="cancelarTrocaPin('${contexto}')">Cancelar</button>`
+              : ""}
+          </div>
+        `;
+      }
+
+      return `
+        <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">${titulo}</h3>
+        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">
+          Digite o PIN salvo neste navegador para acessar ${contexto === "laudo" ? "a redação e impressão do Laudo / Parecer Psicológico" : "o prontuário sigiloso"}.
+        </p>
+        ${alertaErro}
+        <div class="grid-2" style="align-items:end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>PIN de Sigilo</label>
+            <input type="password" id="pin-acesso-${contexto}" class="form-control" inputmode="numeric" maxlength="8"
+                   placeholder="Digite seu PIN" onkeydown="if(event.key==='Enter'){event.preventDefault();validarPinSigilo('${contexto}');}" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="validarPinSigilo('${contexto}')">Desbloquear</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="iniciarTrocaPin('${contexto}')">Alterar PIN</button>
+            <button type="button" class="btn btn-link" onclick="resetarPinNavegador('${contexto}')">Esqueci o PIN</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function definirNovoPinSigilo(contexto) {
+      const p1 = String(document.getElementById(`pin-novo-${contexto}`)?.value || "").trim();
+      const p2 = String(document.getElementById(`pin-confirma-${contexto}`)?.value || "").trim();
+
+      if (p1.length < 4) {
+        atualizarEstadoSigilo(contexto, "Escolha um PIN com pelo menos 4 caracteres.");
+        return;
+      }
+      if (p1 !== p2) {
+        atualizarEstadoSigilo(contexto, "A confirmação do PIN não confere.");
+        return;
+      }
+
+      const hash = await gerarHashPin(p1);
+      salvarHashPinNoNavegador(hash);
+      estado.sigiloDesbloqueado = true;
+      estado.modoTrocaPin = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    async function validarPinSigilo(contexto) {
+      const digitado = String(document.getElementById(`pin-acesso-${contexto}`)?.value || "").trim();
+      const salvo = obterHashPinSalvo();
+      if (!digitado) {
+        atualizarEstadoSigilo(contexto, "Digite o PIN para continuar.");
+        return;
+      }
+
+      const hashDigitado = await gerarHashPin(digitado);
+      if (hashDigitado !== salvo) {
+        atualizarEstadoSigilo(contexto, "PIN incorreto.");
+        return;
+      }
+
+      estado.sigiloDesbloqueado = true;
+      estado.modoTrocaPin = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    function iniciarTrocaPin(contexto) {
+      estado.modoTrocaPin = true;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    function cancelarTrocaPin(contexto) {
+      estado.modoTrocaPin = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    function resetarPinNavegador(contexto) {
+      if (!confirm("Deseja remover o PIN salvo neste navegador para criar um novo?")) return;
+      limparHashPinNoNavegador();
+      estado.sigiloDesbloqueado = false;
+      estado.modoTrocaPin = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    function bloquearSigiloSessao() {
+      estado.sigiloDesbloqueado = false;
+      estado.modoTrocaPin = false;
+      atualizarEstadoSigilo("prontuario", "");
+      atualizarEstadoSigilo("laudo", "");
+    }
+
+    function atualizarEstadoSigilo(contexto = null, erroMsg = "") {
+      const prontBox = document.getElementById("prontuario-bloqueado-box");
+      const prontConteudo = document.getElementById("prontuario-conteudo-liberado");
+      const btnBloqPront = document.getElementById("btn-bloquear-prontuario");
+
+      if (estado.sigiloDesbloqueado) {
+        prontBox.classList.add("hidden");
+        prontBox.innerHTML = "";
+        prontConteudo.classList.remove("hidden");
+        btnBloqPront.classList.remove("hidden");
+        renderizarEvolucoes();
+      } else {
+        prontConteudo.classList.add("hidden");
+        btnBloqPront.classList.add("hidden");
+        prontBox.classList.remove("hidden");
+        prontBox.innerHTML = montarHtmlCaixaPin("prontuario", contexto === "prontuario" ? erroMsg : "");
+      }
+
+      const tipoDoc = document.getElementById("doc-tipo").value;
+      const laudoBox = document.getElementById("laudo-sigilo-box");
+      const docEditor = document.getElementById("doc-editor-box");
+      const btnBloqLaudo = document.getElementById("btn-bloquear-laudo");
+
+      if (tipoDoc === "laudo" && !estado.sigiloDesbloqueado) {
+        docEditor.classList.add("hidden");
+        btnBloqLaudo.classList.add("hidden");
+        laudoBox.classList.remove("hidden");
+        laudoBox.innerHTML = montarHtmlCaixaPin("laudo", contexto === "laudo" ? erroMsg : "");
+      } else {
+        laudoBox.classList.add("hidden");
+        laudoBox.innerHTML = "";
+        docEditor.classList.remove("hidden");
+        if (estado.sigiloDesbloqueado) {
+          btnBloqLaudo.classList.remove("hidden");
+        } else {
+          btnBloqLaudo.classList.add("hidden");
+        }
+      }
+    }
+
+    function aoMudarTipoDocumento() {
+      preencherModeloDocumento();
+      atualizarEstadoSigilo();
     }
 
     // Detecta quando o usuário retorna pelo link de redefinição de senha do Supabase
@@ -1123,6 +1350,7 @@
       inicializarCanvasAssinatura();
       preencherModeloDocumento();
       atualizarPreviewAssinatura();
+      atualizarEstadoSigilo();
 
       await verificarAcessoDiretoPorLink();
     });
@@ -1183,6 +1411,8 @@
         return;
       }
 
+      estado.sigiloDesbloqueado = false;
+      estado.modoTrocaPin = false;
       document.getElementById("view-login").classList.add("hidden");
       document.getElementById("view-admin").classList.remove("hidden");
       await carregarTudo();
@@ -1391,6 +1621,8 @@
     }
 
     async function sairSistema() {
+      estado.sigiloDesbloqueado = false;
+      estado.modoTrocaPin = false;
       await sb.auth.signOut();
       const urlLimpa = window.location.origin + window.location.pathname;
       window.location.href = urlLimpa;
@@ -1402,9 +1634,10 @@
       document.querySelectorAll(".nav-pill").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
       if (id === "sec-prontuario") {
-        renderizarEvolucoes();
+        atualizarEstadoSigilo();
       } else if (id === "sec-documentos") {
         atualizarPreviewAssinatura();
+        atualizarEstadoSigilo();
       }
     }
 
@@ -1429,6 +1662,7 @@
       preencherSelectsPacientes({ ag: selectedPac, pront: selectedPront, doc: selectedDoc });
       renderizarEvolucoes();
       preencherModeloDocumento();
+      atualizarEstadoSigilo();
     }
 
     function atualizarEstatisticas() {
@@ -1733,6 +1967,10 @@
     // PRONTUÁRIO SIGILOSO
     // =========================================================================
     function iniciarEdicaoEvolucao(id) {
+      if (!estado.sigiloDesbloqueado) {
+        atualizarEstadoSigilo("prontuario", "Desbloqueie o PIN para editar evoluções.");
+        return;
+      }
       const ev = estado.evolucoes.find(item => String(item.id) === String(id));
       if (!ev) return;
 
@@ -1760,6 +1998,10 @@
 
     async function salvarEvolucao(e) {
       e.preventDefault();
+      if (!estado.sigiloDesbloqueado) {
+        atualizarEstadoSigilo("prontuario", "Desbloqueie o PIN antes de salvar.");
+        return;
+      }
       const dadosEvolucao = {
         paciente_id: document.getElementById("pront-paciente").value,
         data_atendimento: document.getElementById("pront-data").value,
@@ -1791,9 +2033,13 @@
     }
 
     function renderizarEvolucoes() {
+      const box = document.getElementById("lista-evolucoes");
+      if (!estado.sigiloDesbloqueado) {
+        box.innerHTML = "";
+        return;
+      }
       const pacId = document.getElementById("pront-paciente").value;
       const filtradas = estado.evolucoes.filter(ev => String(ev.paciente_id) === String(pacId));
-      const box = document.getElementById("lista-evolucoes");
 
       if (filtradas.length === 0) {
         box.innerHTML = `<p style="color:var(--text-muted)">Nenhuma evolução registrada para este paciente ainda.</p>`;
@@ -1941,6 +2187,11 @@
     }
 
     function imprimirDocumentoClinico() {
+      const tipo = document.getElementById("doc-tipo").value;
+      if (tipo === "laudo" && !estado.sigiloDesbloqueado) {
+        atualizarEstadoSigilo("laudo", "Desbloqueie o PIN para imprimir o Laudo / Parecer Psicológico.");
+        return;
+      }
       const texto = document.getElementById("doc-texto").value;
       const printArea = document.getElementById("print-area");
       printArea.innerHTML = `
