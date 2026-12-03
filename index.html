@@ -223,6 +223,15 @@
       background: #D4EDDA;
     }
 
+    .btn-confirm {
+      background: var(--success);
+      color: #FFFFFF;
+    }
+
+    .btn-confirm:hover {
+      opacity: 0.92;
+    }
+
     .btn-outline {
       background: #FFFFFF;
       color: var(--text-main);
@@ -232,6 +241,12 @@
     .btn-outline:hover {
       background: var(--primary-light);
       border-color: var(--primary);
+    }
+
+    .btn-outline.selecionado {
+      background: var(--secondary);
+      color: #FFFFFF;
+      border-color: var(--secondary);
     }
 
     .btn-danger {
@@ -412,6 +427,7 @@
     .badge-pago { background: var(--success-bg); color: var(--success); }
     .badge-pendente { background: var(--warning-bg); color: var(--warning); }
     .badge-info { background: var(--secondary-light); color: var(--secondary); }
+    .badge-confirmado { background: var(--success-bg); color: var(--success); }
 
     .hidden { display: none !important; }
 
@@ -431,6 +447,21 @@
       color: var(--text-main);
       border-left: 5px solid var(--primary);
       box-shadow: 0 4px 12px rgba(194, 83, 114, 0.08);
+    }
+
+    .acao-sessao-box {
+      background: var(--bg-body);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .botoes-linha {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
     }
 
     /* ASSINATURA DIGITAL */
@@ -726,7 +757,7 @@
                 <th>Data/Hora</th>
                 <th>Paciente</th>
                 <th>Valor</th>
-                <th>Pagamento</th>
+                <th>Presença & Pagamento</th>
                 <th>Ações, Notificação & Recibo</th>
               </tr>
             </thead>
@@ -835,6 +866,33 @@
       <!-- LEMBRETE DE PRÓXIMA SESSÃO -->
       <div class="alert-box alert-lembrete hidden" id="pac-lembrete-sessao"></div>
 
+      <!-- CAIXA INTERATIVA VIA LINK (CONFIRMAÇÃO E FORMA DE PAGAMENTO) -->
+      <div class="acao-sessao-box hidden" id="pac-acao-link-box">
+        <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">Confirmação e Forma de Pagamento</h3>
+        <p id="pac-acao-descricao" style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;"></p>
+
+        <div id="pac-feedback-acao" class="alert-box alert-success hidden" style="margin-bottom:12px;"></div>
+
+        <div>
+          <strong style="font-size:0.86rem; color:var(--text-main);">1. Presença no atendimento psicológico:</strong>
+          <div class="botoes-linha">
+            <button type="button" id="btn-confirmar-presenca" class="btn btn-confirm btn-sm" onclick="confirmarPresencaSessao()">
+              Confirmar Presença
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <strong style="font-size:0.86rem; color:var(--text-main);">2. Escolha a forma de pagamento:</strong>
+          <div class="botoes-linha" id="botoes-formas-pagamento">
+            <button type="button" class="btn btn-outline btn-sm" data-forma="Pix" onclick="escolherFormaPagamentoSessao('Pix')">Pix</button>
+            <button type="button" class="btn btn-outline btn-sm" data-forma="Dinheiro" onclick="escolherFormaPagamentoSessao('Dinheiro')">Dinheiro</button>
+            <button type="button" class="btn btn-outline btn-sm" data-forma="Cartão" onclick="escolherFormaPagamentoSessao('Cartão')">Cartão</button>
+            <button type="button" class="btn btn-outline btn-sm" data-forma="Transferência" onclick="escolherFormaPagamentoSessao('Transferência')">Transferência</button>
+          </div>
+        </div>
+      </div>
+
       <!-- DADOS PIX -->
       <div class="alert-box alert-info" id="pac-pix-info"></div>
 
@@ -899,7 +957,10 @@
       editandoPacienteId: null,
       editandoSessaoId: null,
       editandoEvolucaoId: null,
-      recuperandoSenha: false
+      recuperandoSenha: false,
+      pacientePortalAtual: null,
+      sessoesPortalAtual: [],
+      sessaoAlvoId: null
     };
 
     function apenasDigitos(valor) {
@@ -912,6 +973,22 @@
 
     function normalizarStatusPagamento(valor) {
       return statusEhPago(valor) ? "Pago" : "Pendente";
+    }
+
+    function obterParametrosUrl() {
+      const params = new URLSearchParams(window.location.search);
+      return {
+        pacId: params.get("pac"),
+        sesId: params.get("ses")
+      };
+    }
+
+    function gerarLinkPortalSessao(pacienteId, sessaoId) {
+      const base = window.location.origin + window.location.pathname;
+      const url = new URL(base);
+      if (pacienteId) url.searchParams.set("pac", pacienteId);
+      if (sessaoId) url.searchParams.set("ses", sessaoId);
+      return url.toString();
     }
 
     // Detecta quando o usuário retorna pelo link de redefinição de senha do Supabase
@@ -978,7 +1055,37 @@
 
     limparCamposLogin();
 
-    window.addEventListener("DOMContentLoaded", () => {
+    async function verificarAcessoDiretoPorLink() {
+      const { pacId, sesId } = obterParametrosUrl();
+      if (!pacId && !sesId) return false;
+
+      let pacienteIdResolvido = pacId;
+      let sessaoAlvo = null;
+
+      if (sesId) {
+        const { data: sesData } = await sb.from("sessoes").select("*").eq("id", sesId).maybeSingle();
+        if (sesData) {
+          sessaoAlvo = sesData;
+          if (!pacienteIdResolvido) pacienteIdResolvido = sesData.paciente_id;
+        }
+      }
+
+      if (!pacienteIdResolvido) return false;
+
+      const { data: pacData } = await sb.from("pacientes").select("*").eq("id", pacienteIdResolvido).maybeSingle();
+      if (!pacData) return false;
+
+      const { data: sessoesPac } = await sb
+        .from("sessoes")
+        .select("*")
+        .eq("paciente_id", pacData.id)
+        .order("data_hora", { ascending: false });
+
+      abrirPortalPacienteComDados(pacData, sessoesPac || [], sessaoAlvo ? sessaoAlvo.id : null);
+      return true;
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
       limparCamposLogin();
       setTimeout(limparCamposLogin, 120);
       setTimeout(limparCamposLogin, 500);
@@ -990,6 +1097,8 @@
       inicializarCanvasAssinatura();
       preencherModeloDocumento();
       atualizarPreviewAssinatura();
+
+      await verificarAcessoDiretoPorLink();
     });
 
     function alternarAbaLogin(tipo) {
@@ -1053,6 +1162,19 @@
       await carregarTudo();
     }
 
+    function encontrarSessaoAlvo(sessoesPac, sessaoIdEspecifica = null) {
+      if (sessaoIdEspecifica) {
+        const encontrada = (sessoesPac || []).find(s => String(s.id) === String(sessaoIdEspecifica));
+        if (encontrada) return encontrada;
+      }
+      const agora = new Date();
+      const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+      const proximas = (sessoesPac || [])
+        .filter(s => s.data_hora && new Date(s.data_hora) >= inicioHoje)
+        .sort((a, b) => new Date(a.data_hora) - new Date(b.data_hora));
+      return proximas[0] || (sessoesPac && sessoesPac[0]) || null;
+    }
+
     function atualizarLembretePortalPaciente(paciente, sessoesPac) {
       const box = document.getElementById("pac-lembrete-sessao");
       const agora = new Date();
@@ -1077,11 +1199,130 @@
         <strong style="color:var(--primary); font-size:0.98rem;">
           📅 ${ehHoje ? "Lembrete: sua sessão é hoje!" : "Próxima Sessão Agendada"}
         </strong><br/>
-        Atendimento de <strong>${paciente.nome}</strong> marcado para <strong>${formatarDataHora(prox.data_hora)}</strong>
+        Atendimento psicológico de <strong>${paciente.nome}</strong> marcado para <strong>${formatarDataHora(prox.data_hora)}</strong>
         com <strong>${c.nomeProfissional}</strong> (${c.crp}).<br/>
         <span style="font-size:0.85rem; color:var(--text-muted);">Local: ${c.endereco} • ${c.cidadeEstado}</span>
       `;
       box.classList.remove("hidden");
+    }
+
+    function atualizarPainelAcaoSessao(sessaoIdEspecifica = null) {
+      const box = document.getElementById("pac-acao-link-box");
+      const alvo = encontrarSessaoAlvo(estado.sessoesPortalAtual, sessaoIdEspecifica);
+
+      if (!alvo) {
+        estado.sessaoAlvoId = null;
+        box.classList.add("hidden");
+        return;
+      }
+
+      estado.sessaoAlvoId = alvo.id;
+      box.classList.remove("hidden");
+
+      const confirmado = Boolean(alvo.confirmado_presenca);
+      const formaAtual = alvo.forma_pagamento || "";
+
+      document.getElementById("pac-acao-descricao").innerHTML =
+        `Atendimento de <strong>${formatarDataHora(alvo.data_hora)}</strong> — Valor: <strong>R$ ${Number(alvo.valor || 0).toFixed(2).replace(".", ",")}</strong>` +
+        `${confirmado ? ` • <span class="badge badge-confirmado">Presença Confirmada</span>` : ""}` +
+        `${formaAtual ? ` • Forma escolhida: <strong>${formaAtual}</strong>` : ""}`;
+
+      const btnConfirmar = document.getElementById("btn-confirmar-presenca");
+      btnConfirmar.textContent = confirmado ? "Presença Confirmada ✓" : "Confirmar Presença";
+
+      document.querySelectorAll("#botoes-formas-pagamento button").forEach(btn => {
+        btn.classList.toggle("selecionado", btn.dataset.forma === formaAtual);
+      });
+    }
+
+    function mostrarFeedbackPortalAcao(msg, tipo = "success") {
+      const el = document.getElementById("pac-feedback-acao");
+      el.textContent = msg;
+      el.classList.remove("alert-success", "alert-error", "alert-info", "hidden");
+      el.classList.add(tipo === "error" ? "alert-error" : tipo === "info" ? "alert-info" : "alert-success");
+    }
+
+    async function confirmarPresencaSessao() {
+      if (!estado.sessaoAlvoId) return;
+      const { error } = await sb
+        .from("sessoes")
+        .update({ confirmado_presenca: true })
+        .eq("id", estado.sessaoAlvoId);
+
+      if (error) {
+        mostrarFeedbackPortalAcao("Não foi possível registrar a confirmação agora: " + error.message, "error");
+        return;
+      }
+
+      estado.sessoesPortalAtual = estado.sessoesPortalAtual.map(s =>
+        String(s.id) === String(estado.sessaoAlvoId) ? { ...s, confirmado_presenca: true } : s
+      );
+      atualizarPainelAcaoSessao(estado.sessaoAlvoId);
+      mostrarFeedbackPortalAcao("Presença confirmada com sucesso! Aguardamos vocês no horário combinado.", "success");
+    }
+
+    async function escolherFormaPagamentoSessao(forma) {
+      if (!estado.sessaoAlvoId) return;
+      const { error } = await sb
+        .from("sessoes")
+        .update({ forma_pagamento: forma })
+        .eq("id", estado.sessaoAlvoId);
+
+      if (error) {
+        mostrarFeedbackPortalAcao("Não foi possível salvar a forma de pagamento: " + error.message, "error");
+        return;
+      }
+
+      estado.sessoesPortalAtual = estado.sessoesPortalAtual.map(s =>
+        String(s.id) === String(estado.sessaoAlvoId) ? { ...s, forma_pagamento: forma } : s
+      );
+      atualizarPainelAcaoSessao(estado.sessaoAlvoId);
+
+      if (forma === "Pix") {
+        const c = CONFIG_SISTEMA.CLINICA;
+        mostrarFeedbackPortalAcao(
+          `Forma de pagamento registrada: Pix. Chave ${c.pixTipo}: ${c.pixChave} (${c.pixFavorecido}).`,
+          "info"
+        );
+      } else {
+        mostrarFeedbackPortalAcao(`Forma de pagamento registrada: ${forma}.`, "success");
+      }
+    }
+
+    function abrirPortalPacienteComDados(paciente, sessoesPac, sessaoIdEspecifica = null) {
+      estado.pacientePortalAtual = paciente;
+      estado.sessoesPortalAtual = sessoesPac || [];
+
+      document.getElementById("view-login").classList.add("hidden");
+      document.getElementById("view-admin").classList.add("hidden");
+      document.getElementById("view-paciente").classList.remove("hidden");
+      document.getElementById("pac-portal-nome").textContent = `Paciente: ${paciente.nome}`;
+      document.getElementById("pac-pix-info").innerHTML =
+        `<strong>Dados para Pagamento via Pix (${CONFIG_SISTEMA.CLINICA.pixTipo}):</strong> ${CONFIG_SISTEMA.CLINICA.pixChave} — Favorecido: ${CONFIG_SISTEMA.CLINICA.pixFavorecido} | WhatsApp: ${CONFIG_SISTEMA.CLINICA.whatsapp}`;
+
+      atualizarLembretePortalPaciente(paciente, estado.sessoesPortalAtual);
+      atualizarPainelAcaoSessao(sessaoIdEspecifica);
+
+      const tbody = document.getElementById("tabela-portal-sessoes");
+      tbody.innerHTML = estado.sessoesPortalAtual.map(s => {
+        const pago = statusEhPago(s.status_pagamento);
+        return `
+          <tr>
+            <td>${formatarDataHora(s.data_hora)}</td>
+            <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
+            <td>
+              <span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"}</span>
+              ${s.forma_pagamento ? `<span class="badge badge-info" style="margin-left:4px;">${s.forma_pagamento}</span>` : ""}
+              ${s.confirmado_presenca ? `<span class="badge badge-confirmado" style="margin-left:4px;">Confirmada</span>` : ""}
+            </td>
+            <td>
+              ${pago
+                ? `<button class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(paciente)}, ${JSON.stringify(s)})'>Imprimir Recibo A4</button>`
+                : `<small style="color:var(--text-muted)">Disponível após confirmação</small>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function fazerLoginPaciente(e) {
@@ -1114,41 +1355,19 @@
         return;
       }
 
-      document.getElementById("view-login").classList.add("hidden");
-      document.getElementById("view-paciente").classList.remove("hidden");
-      document.getElementById("pac-portal-nome").textContent = `Paciente: ${paciente.nome}`;
-      document.getElementById("pac-pix-info").innerHTML =
-        `<strong>Dados para Pagamento via Pix (${CONFIG_SISTEMA.CLINICA.pixTipo}):</strong> ${CONFIG_SISTEMA.CLINICA.pixChave} — Favorecido: ${CONFIG_SISTEMA.CLINICA.pixFavorecido} | WhatsApp: ${CONFIG_SISTEMA.CLINICA.whatsapp}`;
-
       const { data: sessoesPac } = await sb
         .from("sessoes")
         .select("*")
         .eq("paciente_id", paciente.id)
         .order("data_hora", { ascending: false });
 
-      atualizarLembretePortalPaciente(paciente, sessoesPac || []);
-
-      const tbody = document.getElementById("tabela-portal-sessoes");
-      tbody.innerHTML = (sessoesPac || []).map(s => {
-        const pago = statusEhPago(s.status_pagamento);
-        return `
-          <tr>
-            <td>${formatarDataHora(s.data_hora)}</td>
-            <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
-            <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"}</span></td>
-            <td>
-              ${pago
-                ? `<button class="btn btn-outline" onclick='imprimirReciboA4(${JSON.stringify(paciente)}, ${JSON.stringify(s)})'>Imprimir Recibo A4</button>`
-                : `<small style="color:var(--text-muted)">Disponível após confirmação</small>`}
-            </td>
-          </tr>
-        `;
-      }).join("");
+      abrirPortalPacienteComDados(paciente, sessoesPac || []);
     }
 
     async function sairSistema() {
       await sb.auth.signOut();
-      location.reload();
+      const urlLimpa = window.location.origin + window.location.pathname;
+      window.location.href = urlLimpa;
     }
 
     function abrirSecao(id, btn) {
@@ -1430,10 +1649,12 @@
 
       const c = CONFIG_SISTEMA.CLINICA;
       const dataHoraFmt = formatarDataHora(sessao.data_hora);
+      const linkConfirmacao = gerarLinkPortalSessao(paciente.id, sessao.id);
       const texto =
         `Olá, ${paciente.responsavel || paciente.nome}! Passando para lembrar do atendimento psicológico de ${paciente.nome} ` +
         `agendado para ${dataHoraFmt}, com ${c.nomeProfissional} (${c.crp}). ` +
-        `Local: ${c.endereco} - ${c.cidadeEstado}. Qualquer dúvida, estamos à disposição!`;
+        `Local: ${c.endereco} - ${c.cidadeEstado}.\n\n` +
+        `Acesse o link para confirmar a presença e escolher a forma de pagamento:\n${linkConfirmacao}`;
 
       return `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
     }
@@ -1450,7 +1671,10 @@
             <td>${formatarDataHora(s.data_hora)}</td>
             <td><strong>${pac.nome}</strong></td>
             <td>R$ ${Number(s.valor || 0).toFixed(2).replace(".", ",")}</td>
-            <td><span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"} (${s.forma_pagamento || "Pix"})</span></td>
+            <td>
+              <span class="badge ${pago ? "badge-pago" : "badge-pendente"}">${pago ? "Pago" : "Pendente"} (${s.forma_pagamento || "Pix"})</span>
+              ${s.confirmado_presenca ? `<span class="badge badge-confirmado" style="margin-left:4px;">Presença Confirmada</span>` : ""}
+            </td>
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-outline btn-sm" onclick="iniciarEdicaoSessao('${s.id}')">Editar</button>
               ${linkWhats
