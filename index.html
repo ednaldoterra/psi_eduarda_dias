@@ -666,7 +666,7 @@
         <div class="grid-2" style="margin-bottom:16px;">
           <div class="form-group">
             <label>Paciente</label>
-            <select id="doc-paciente" class="form-control"></select>
+            <select id="doc-paciente" class="form-control" onchange="preencherModeloDocumento()"></select>
           </div>
           <div class="form-group">
             <label>Tipo de Documento</label>
@@ -683,13 +683,14 @@
           <textarea id="doc-texto" rows="6" class="form-control"></textarea>
         </div>
 
-        <!-- MÓDULO DE ASSINATURA DIGITAL (3 MODOS) -->
+        <!-- MÓDULO DE ASSINATURA DIGITAL -->
         <div class="panel-box" style="background:var(--bg-body);">
-          <h3 style="font-size:1rem; color:var(--secondary); margin-bottom:10px;">Assinatura da Profissional</h3>
+          <h3 style="font-size:1rem; color:var(--secondary); margin-bottom:10px;">Assinatura da Profissional (Aplicada em Todos os Documentos e Recibos)</h3>
           <div class="sig-tabs">
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('tipografica')">1. Tipográfica (Automática)</button>
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('desenho')">2. Desenhar na Tela</button>
-            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('upload')">3. Enviar Imagem (PNG)</button>
+            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('arquivo_padrao')">Assinatura Padrão (duda-assinatura.png)</button>
+            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('tipografica')">Tipográfica</button>
+            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('desenho')">Desenhar na Tela</button>
+            <button type="button" class="btn btn-outline" onclick="selecionarModoAssinatura('upload')">Substituir Imagem</button>
           </div>
 
           <div id="sig-box-desenho" class="hidden">
@@ -701,10 +702,7 @@
             <input type="file" accept="image/*" onchange="carregarImagemAssinatura(event)" />
           </div>
 
-          <div class="sig-preview-box" id="sig-preview">
-            <div style="font-family: 'Brush Script MT', cursive; font-size: 1.8rem; color: var(--primary);">Eduarda Dias Corrêa</div>
-            <small style="color: var(--text-muted);">Psicóloga da Infância e da Adolescência • CRP 08/43982</small>
-          </div>
+          <div class="sig-preview-box" id="sig-preview"></div>
         </div>
 
         <button type="button" class="btn btn-primary" onclick="imprimirDocumentoClinico()">Gerar e Imprimir Documento (A4)</button>
@@ -772,7 +770,8 @@
         pixTipo: "CNPJ",
         pixChave: "64.898.286/0001-57",
         pixFavorecido: "Eduarda Dias Corrêa",
-        logoUrl: "duda-logo.jpeg"
+        logoUrl: "duda-logo.jpeg",
+        assinaturaPadraoUrl: "duda-assinatura.png"
       }
     };
 
@@ -782,7 +781,7 @@
       pacientes: [],
       sessoes: [],
       evolucoes: [],
-      assinaturaModo: "tipografica",
+      assinaturaModo: "arquivo_padrao",
       assinaturaImgData: ""
     };
 
@@ -796,6 +795,8 @@
       document.getElementById("top-esp-crp").textContent =
         `${CONFIG_SISTEMA.CLINICA.especialidade} • ${CONFIG_SISTEMA.CLINICA.crp}`;
       inicializarCanvasAssinatura();
+      preencherModeloDocumento();
+      atualizarPreviewAssinatura();
     });
 
     function alternarAbaLogin(tipo) {
@@ -882,6 +883,9 @@
       document.getElementById(id).classList.remove("hidden");
       document.querySelectorAll(".nav-pill").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
+      if (id === "sec-documentos") {
+        atualizarPreviewAssinatura();
+      }
     }
 
     async function carregarTudo() {
@@ -1049,7 +1053,7 @@
     }
 
     // =========================================================================
-    // ASSINATURA DIGITAL (3 MODOS)
+    // ASSINATURA DIGITAL (PADRÃO POR ARQUIVO + MODOS ALTERNATIVOS)
     // =========================================================================
     function selecionarModoAssinatura(modo) {
       estado.assinaturaModo = modo;
@@ -1061,7 +1065,7 @@
     function inicializarCanvasAssinatura() {
       const canvas = document.getElementById("canvas-assinatura");
       const ctx = canvas.getContext("2d");
-      ctx.strokeStyle = "#C25372";
+      ctx.strokeStyle = "#2D3748";
       ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
       let desenhando = false;
@@ -1094,6 +1098,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         estado.assinaturaImgData = reader.result;
+        estado.assinaturaModo = "upload";
         atualizarPreviewAssinatura();
       };
       reader.readAsDataURL(file);
@@ -1101,10 +1106,21 @@
 
     function gerarHtmlAssinatura() {
       const c = CONFIG_SISTEMA.CLINICA;
-      let visual = `<div style="font-family:'Brush Script MT', cursive; font-size:2rem; color:#C25372;">${c.nomeProfissional}</div>`;
-      if ((estado.assinaturaModo === "desenho" || estado.assinaturaModo === "upload") && estado.assinaturaImgData) {
-        visual = `<img src="${estado.assinaturaImgData}" style="max-height:75px; margin-bottom:4px;" />`;
+      let visual = `
+        <img src="${c.assinaturaPadraoUrl}" alt="Assinatura ${c.nomeProfissional}"
+             style="max-height:82px; width:auto; margin-bottom:4px;"
+             onerror="this.style.display='none'; document.getElementById('fallback-sig-aviso') && (document.getElementById('fallback-sig-aviso').style.display='block');" />
+        <div id="fallback-sig-aviso" style="display:none; font-size:0.8rem; color:#C53030; margin-bottom:4px;">
+          Arquivo <strong>${c.assinaturaPadraoUrl}</strong> não encontrado na pasta do site.
+        </div>
+      `;
+
+      if (estado.assinaturaModo === "tipografica") {
+        visual = `<div style="font-family:'Brush Script MT', cursive; font-size:2rem; color:#C25372;">${c.nomeProfissional}</div>`;
+      } else if ((estado.assinaturaModo === "desenho" || estado.assinaturaModo === "upload") && estado.assinaturaImgData) {
+        visual = `<img src="${estado.assinaturaImgData}" alt="Assinatura ${c.nomeProfissional}" style="max-height:82px; width:auto; margin-bottom:4px;" />`;
       }
+
       return `
         <div style="margin-top:42px; text-align:center;">
           ${visual}
@@ -1138,6 +1154,7 @@
         document.getElementById("doc-texto").value =
           `PARECER / LAUDO PSICOLÓGICO\n\nIdentificação: ${pac.nome}\nResponsável: ${pac.responsavel}\n\n1. Demanda e Objetivo:\nDescreva aqui a demanda...\n\n2. Análise e Conclusão:\nDescreva aqui a conclusão técnica...\n\nLondrina - PR, ${hoje}.`;
       }
+      atualizarPreviewAssinatura();
     }
 
     function cabecalhoImpressaoHtml() {
