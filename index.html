@@ -977,7 +977,7 @@
     const CONFIG_SISTEMA = {
       SUPABASE_URL: "https://qryreqpaxwylgblogxbk.supabase.co",
       SUPABASE_KEY: "sb_publishable_i8jY70ZGZNe1LtQCBs479g_FaNj6BvE",
-      PIN_STORAGE_KEY: "sistema_terra_psi_sigilo_pin_hash_v1",
+      CONFIG_ROW_ID: "default",
 
       CLINICA: {
         nomeClinica: "Consultório de Psicologia Eduarda Dias Corrêa",
@@ -1014,7 +1014,10 @@
       sessaoAlvoId: null,
       prontuarioDesbloqueado: false,
       laudoDesbloqueado: false,
-      modoTrocaPin: false
+      modoTrocaPin: false,
+      modoResetPinComSenha: false,
+      pinHashNuvem: "",
+      emailProfissionalLogado: ""
     };
 
     function apenasDigitos(valor) {
@@ -1046,7 +1049,7 @@
     }
 
     // =========================================================================
-    // PIN DE SIGILO (GERADO NA TELA E SALVO NO NAVEGADOR)
+    // PIN DE SIGILO SINCRONIZADO NO SUPABASE
     // =========================================================================
     async function gerarHashPin(pin) {
       const texto = String(pin || "").trim();
@@ -1057,28 +1060,41 @@
       return btoa(unescape(encodeURIComponent(texto)));
     }
 
-    function obterHashPinSalvo() {
-      try {
-        return localStorage.getItem(CONFIG_SISTEMA.PIN_STORAGE_KEY) || "";
-      } catch (_) {
-        return "";
+    async function carregarPinDoSupabase() {
+      const { data: authData } = await sb.auth.getUser();
+      estado.emailProfissionalLogado = authData?.user?.email || "";
+
+      const { data, error } = await sb
+        .from("configuracoes_clinica")
+        .select("pin_sigilo_hash")
+        .eq("id", CONFIG_SISTEMA.CONFIG_ROW_ID)
+        .maybeSingle();
+
+      if (error) {
+        estado.pinHashNuvem = "";
+        return;
       }
+      estado.pinHashNuvem = data?.pin_sigilo_hash || "";
     }
 
-    function salvarHashPinNoNavegador(hash) {
-      try {
-        localStorage.setItem(CONFIG_SISTEMA.PIN_STORAGE_KEY, hash);
-      } catch (_) {}
-    }
+    async function salvarPinNoSupabase(hash) {
+      const { error } = await sb
+        .from("configuracoes_clinica")
+        .upsert({
+          id: CONFIG_SISTEMA.CONFIG_ROW_ID,
+          pin_sigilo_hash: hash,
+          atualizado_em: new Date().toISOString()
+        }, { onConflict: "id" });
 
-    function limparHashPinNoNavegador() {
-      try {
-        localStorage.removeItem(CONFIG_SISTEMA.PIN_STORAGE_KEY);
-      } catch (_) {}
+      if (error) {
+        return { ok: false, mensagem: "Não foi possível salvar o PIN no Supabase: " + error.message };
+      }
+      estado.pinHashNuvem = hash;
+      return { ok: true, mensagem: "" };
     }
 
     function montarHtmlCaixaPin(contexto, erroMsg = "") {
-      const temPinSalvo = Boolean(obterHashPinSalvo());
+      const temPinSalvo = Boolean(estado.pinHashNuvem);
       const titulo = contexto === "laudo"
         ? "Proteção por PIN para Emissão de Laudo"
         : "Proteção por PIN do Prontuário Sigiloso";
@@ -1087,10 +1103,38 @@
         ? `<div class="alert-box alert-error" style="margin-bottom:12px;">${erroMsg}</div>`
         : "";
 
+      if (estado.modoResetPinComSenha) {
+        return `
+          <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">Redefinir PIN na Nuvem</h3>
+          <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">
+            Confirme a senha da conta do consultório (${estado.emailProfissionalLogado || "profissional"}) e informe o novo PIN de 4 a 8 dígitos.
+          </p>
+          ${alertaErro}
+          <div class="grid-3">
+            <div class="form-group">
+              <label>Senha da Conta do Consultório</label>
+              <input type="password" id="reset-senha-conta-${contexto}" class="form-control" autocomplete="current-password" placeholder="Sua senha de acesso" />
+            </div>
+            <div class="form-group">
+              <label>Novo PIN (4 a 8 dígitos)</label>
+              <input type="password" id="reset-novo-pin-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Ex.: 1234" />
+            </div>
+            <div class="form-group">
+              <label>Confirmar Novo PIN</label>
+              <input type="password" id="reset-confirma-pin-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Repita o novo PIN" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="confirmarResetPinComSenha('${contexto}')">Confirmar e Atualizar PIN</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="cancelarTrocaPin('${contexto}')">Cancelar</button>
+          </div>
+        `;
+      }
+
       if (!temPinSalvo || estado.modoTrocaPin) {
         const subtexto = estado.modoTrocaPin
-          ? "Defina um novo PIN de 4 a 8 dígitos para este navegador."
-          : "Nenhum PIN foi criado neste navegador ainda. Crie seu PIN agora (ele ficará salvo neste navegador para o Prontuário e Laudos).";
+          ? "Defina um novo PIN de 4 a 8 dígitos (ficará sincronizado no Supabase)."
+          : "Nenhum PIN foi cadastrado no Supabase ainda. Crie seu PIN agora para proteger o Prontuário e os Laudos em qualquer dispositivo.";
 
         return `
           <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">${titulo}</h3>
@@ -1107,7 +1151,7 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="definirNovoPinSigilo('${contexto}')">Salvar e Desbloquear</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="definirNovoPinSigilo('${contexto}')">Salvar na Nuvem e Desbloquear</button>
             ${estado.modoTrocaPin
               ? `<button type="button" class="btn btn-outline btn-sm" onclick="cancelarTrocaPin('${contexto}')">Cancelar</button>`
               : ""}
@@ -1118,7 +1162,7 @@
       return `
         <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">${titulo}</h3>
         <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">
-          Digite o PIN salvo neste navegador para acessar ${contexto === "laudo" ? "a redação e impressão do Laudo / Parecer Psicológico" : "o prontuário sigiloso"}.
+          Digite seu PIN sincronizado para acessar ${contexto === "laudo" ? "a redação e impressão do Laudo / Parecer Psicológico" : "o prontuário sigiloso"}.
         </p>
         ${alertaErro}
         <div class="grid-2" style="align-items:end;">
@@ -1130,7 +1174,7 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" onclick="validarPinSigilo('${contexto}')">Desbloquear</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="iniciarTrocaPin('${contexto}')">Alterar PIN</button>
-            <button type="button" class="btn btn-link" onclick="resetarPinNavegador('${contexto}')">Esqueci o PIN</button>
+            <button type="button" class="btn btn-link" onclick="iniciarResetPinComSenha('${contexto}')">Esqueci o PIN</button>
           </div>
         </div>
       `;
@@ -1150,26 +1194,31 @@
       }
 
       const hash = await gerarHashPin(p1);
-      salvarHashPinNoNavegador(hash);
+      const resultado = await salvarPinNoSupabase(hash);
+      if (!resultado.ok) {
+        atualizarEstadoSigilo(contexto, resultado.mensagem);
+        return;
+      }
+
       if (contexto === "laudo") {
         estado.laudoDesbloqueado = true;
       } else {
         estado.prontuarioDesbloqueado = true;
       }
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
     async function validarPinSigilo(contexto) {
       const digitado = String(document.getElementById(`pin-acesso-${contexto}`)?.value || "").trim();
-      const salvo = obterHashPinSalvo();
       if (!digitado) {
         atualizarEstadoSigilo(contexto, "Digite o PIN para continuar.");
         return;
       }
 
       const hashDigitado = await gerarHashPin(digitado);
-      if (hashDigitado !== salvo) {
+      if (!estado.pinHashNuvem || hashDigitado !== estado.pinHashNuvem) {
         atualizarEstadoSigilo(contexto, "PIN incorreto.");
         return;
       }
@@ -1180,25 +1229,74 @@
         estado.prontuarioDesbloqueado = true;
       }
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
     function iniciarTrocaPin(contexto) {
       estado.modoTrocaPin = true;
+      estado.modoResetPinComSenha = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    function iniciarResetPinComSenha(contexto) {
+      estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = true;
       atualizarEstadoSigilo(contexto, "");
     }
 
     function cancelarTrocaPin(contexto) {
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
-    function resetarPinNavegador(contexto) {
-      if (!confirm("Deseja remover o PIN salvo neste navegador para criar um novo?")) return;
-      limparHashPinNoNavegador();
-      estado.prontuarioDesbloqueado = false;
-      estado.laudoDesbloqueado = false;
+    async function confirmarResetPinComSenha(contexto) {
+      const senhaConta = String(document.getElementById(`reset-senha-conta-${contexto}`)?.value || "");
+      const novoPin = String(document.getElementById(`reset-novo-pin-${contexto}`)?.value || "").trim();
+      const confirmaPin = String(document.getElementById(`reset-confirma-pin-${contexto}`)?.value || "").trim();
+
+      if (!senhaConta) {
+        atualizarEstadoSigilo(contexto, "Informe a senha da conta do consultório para redefinir o PIN.");
+        return;
+      }
+      if (novoPin.length < 4) {
+        atualizarEstadoSigilo(contexto, "Escolha um novo PIN com pelo menos 4 caracteres.");
+        return;
+      }
+      if (novoPin !== confirmaPin) {
+        atualizarEstadoSigilo(contexto, "A confirmação do novo PIN não confere.");
+        return;
+      }
+      if (!estado.emailProfissionalLogado) {
+        atualizarEstadoSigilo(contexto, "Sessão sem e-mail identificado. Faça login novamente.");
+        return;
+      }
+
+      const { error: erroAuth } = await sb.auth.signInWithPassword({
+        email: estado.emailProfissionalLogado,
+        password: senhaConta
+      });
+
+      if (erroAuth) {
+        atualizarEstadoSigilo(contexto, "Senha da conta incorreta. O PIN não foi alterado.");
+        return;
+      }
+
+      const hash = await gerarHashPin(novoPin);
+      const resultado = await salvarPinNoSupabase(hash);
+      if (!resultado.ok) {
+        atualizarEstadoSigilo(contexto, resultado.mensagem);
+        return;
+      }
+
+      if (contexto === "laudo") {
+        estado.laudoDesbloqueado = true;
+      } else {
+        estado.prontuarioDesbloqueado = true;
+      }
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
@@ -1212,6 +1310,7 @@
         estado.laudoDesbloqueado = false;
       }
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       atualizarEstadoSigilo(contexto, "");
     }
 
@@ -1434,6 +1533,7 @@
       estado.prontuarioDesbloqueado = false;
       estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       document.getElementById("view-login").classList.add("hidden");
       document.getElementById("view-admin").classList.remove("hidden");
       await carregarTudo();
@@ -1645,6 +1745,7 @@
       estado.prontuarioDesbloqueado = false;
       estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
       await sb.auth.signOut();
       const urlLimpa = window.location.origin + window.location.pathname;
       window.location.href = urlLimpa;
@@ -1654,6 +1755,7 @@
       if (id !== "sec-prontuario") estado.prontuarioDesbloqueado = false;
       if (id !== "sec-documentos") estado.laudoDesbloqueado = false;
       estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
 
       document.querySelectorAll("main > section").forEach(sec => sec.classList.add("hidden"));
       document.getElementById(id).classList.remove("hidden");
@@ -1677,6 +1779,8 @@
         sb.from("sessoes").select("*").order("data_hora", { ascending: false }),
         sb.from("evolucoes").select("*").order("data_atendimento", { ascending: false })
       ]);
+
+      await carregarPinDoSupabase();
 
       estado.pacientes = resPac.data || [];
       estado.sessoes = resSes.data || [];
