@@ -1131,14 +1131,12 @@
         `;
       }
 
-      if (!temPinSalvo || estado.modoTrocaPin) {
-        const subtexto = estado.modoTrocaPin
-          ? "Defina um novo PIN de 4 a 8 dígitos (ficará sincronizado no Supabase)."
-          : "Nenhum PIN foi cadastrado no Supabase ainda. Crie seu PIN agora para proteger o Prontuário e os Laudos em qualquer dispositivo.";
-
+      if (!temPinSalvo) {
         return `
           <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">${titulo}</h3>
-          <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">${subtexto}</p>
+          <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">
+            Nenhum PIN foi cadastrado no Supabase ainda. Crie seu PIN agora para proteger o Prontuário e os Laudos em qualquer dispositivo.
+          </p>
           ${alertaErro}
           <div class="grid-2">
             <div class="form-group">
@@ -1152,9 +1150,34 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" onclick="definirNovoPinSigilo('${contexto}')">Salvar na Nuvem e Desbloquear</button>
-            ${estado.modoTrocaPin
-              ? `<button type="button" class="btn btn-outline btn-sm" onclick="cancelarTrocaPin('${contexto}')">Cancelar</button>`
-              : ""}
+          </div>
+        `;
+      }
+
+      if (estado.modoTrocaPin) {
+        return `
+          <h3 style="font-size:1rem; color:var(--primary); margin-bottom:6px;">Alterar PIN de Sigilo</h3>
+          <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">
+            Para alterar o PIN, informe o <strong>PIN atual</strong> e defina o novo PIN de 4 a 8 dígitos.
+          </p>
+          ${alertaErro}
+          <div class="grid-3">
+            <div class="form-group">
+              <label>PIN Atual</label>
+              <input type="password" id="alterar-pin-atual-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="PIN atual" />
+            </div>
+            <div class="form-group">
+              <label>Novo PIN (4 a 8 dígitos)</label>
+              <input type="password" id="alterar-pin-novo-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Novo PIN" />
+            </div>
+            <div class="form-group">
+              <label>Confirmar Novo PIN</label>
+              <input type="password" id="alterar-pin-confirma-${contexto}" class="form-control" inputmode="numeric" maxlength="8" placeholder="Repita o novo PIN" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="confirmarAlteracaoPin('${contexto}')">Salvar Novo PIN</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="cancelarTrocaPin('${contexto}')">Cancelar</button>
           </div>
         `;
       }
@@ -1195,6 +1218,48 @@
 
       const hash = await gerarHashPin(p1);
       const resultado = await salvarPinNoSupabase(hash);
+      if (!resultado.ok) {
+        atualizarEstadoSigilo(contexto, resultado.mensagem);
+        return;
+      }
+
+      if (contexto === "laudo") {
+        estado.laudoDesbloqueado = true;
+      } else {
+        estado.prontuarioDesbloqueado = true;
+      }
+      estado.modoTrocaPin = false;
+      estado.modoResetPinComSenha = false;
+      atualizarEstadoSigilo(contexto, "");
+    }
+
+    async function confirmarAlteracaoPin(contexto) {
+      const pinAtual = String(document.getElementById(`alterar-pin-atual-${contexto}`)?.value || "").trim();
+      const novoPin = String(document.getElementById(`alterar-pin-novo-${contexto}`)?.value || "").trim();
+      const confirmaPin = String(document.getElementById(`alterar-pin-confirma-${contexto}`)?.value || "").trim();
+
+      if (!pinAtual) {
+        atualizarEstadoSigilo(contexto, "Informe o PIN atual para alterar.");
+        return;
+      }
+
+      const hashAtual = await gerarHashPin(pinAtual);
+      if (!estado.pinHashNuvem || hashAtual !== estado.pinHashNuvem) {
+        atualizarEstadoSigilo(contexto, "PIN atual incorreto. A alteração não foi realizada.");
+        return;
+      }
+
+      if (novoPin.length < 4) {
+        atualizarEstadoSigilo(contexto, "Escolha um novo PIN com pelo menos 4 caracteres.");
+        return;
+      }
+      if (novoPin !== confirmaPin) {
+        atualizarEstadoSigilo(contexto, "A confirmação do novo PIN não confere.");
+        return;
+      }
+
+      const hashNovo = await gerarHashPin(novoPin);
+      const resultado = await salvarPinNoSupabase(hashNovo);
       if (!resultado.ok) {
         atualizarEstadoSigilo(contexto, resultado.mensagem);
         return;
